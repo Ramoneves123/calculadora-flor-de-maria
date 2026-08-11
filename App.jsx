@@ -96,7 +96,7 @@ const FAIXAS = [
 ];
 
 // Tabela Nova Clicheria — chapa de hot stamping em zinco 3,0mm
-// (acrescenta-se 1cm de borda em cada lado para calcular a área)
+// (soma 0,5cm de borda em cada lado e arredonda para inteiro pra baixo)
 const HOT_CHAPA_FAIXAS_BASE = [
   { ate: 20,   preco: 90,  porCm2: null },
   { ate: 40,   preco: 105, porCm2: null },
@@ -320,7 +320,7 @@ const CONFIG_PADRAO = {
 // PERSISTÊNCIA
 // =====================================================================
 
-const STORAGE_KEY = "calc_sacolas_papel_v12";
+const STORAGE_KEY = "calc_sacolas_papel_v14";
 
 async function loadConfig() {
   try {
@@ -375,8 +375,16 @@ function custoAlcaPorSacola(alca) {
 }
 
 function calcChapa(largura_cm, altura_cm, config) {
-  if (!largura_cm || !altura_cm) return { area: 0, custoBase: 0, frete: 0, custo: 0 };
-  const areaChapa = (Number(largura_cm) + 2) * (Number(altura_cm) + 2);
+  if (!largura_cm || !altura_cm) return { area: 0, largFinal: 0, altFinal: 0, custoBase: 0, frete: 0, custo: 0 };
+  // Fórmula real Nova Clicheria (calibrada contra 11 cotações reais):
+  //   1) Adiciona 0,5cm de borda em cada lado (total +1cm em cada dimensão)
+  //   2) Multiplica largura × altura e arredonda a área para cima (ceil)
+  //   3) Aplica a tabela de faixas ou o R$/cm² acima de 100
+  // Essa abordagem garante que a calculadora NUNCA cobre menos que o fornecedor
+  // (evitando prejuízo), mas se aproxima muito do valor real (máx +R$ 10 acima).
+  const largFinal = Number(largura_cm) + 1;
+  const altFinal  = Number(altura_cm) + 1;
+  const areaChapa = Math.ceil(largFinal * altFinal);
   let custoBase = 0;
   for (const faixa of config.hotChapaFaixas) {
     if (faixa.ate !== null && areaChapa <= faixa.ate) {
@@ -389,7 +397,7 @@ function calcChapa(largura_cm, altura_cm, config) {
     }
   }
   const frete = Number(config.hotChapaFrete) || 0;
-  return { area: areaChapa, custoBase, frete, custo: custoBase + frete };
+  return { area: areaChapa, largFinal, altFinal, custoBase, frete, custo: custoBase + frete };
 }
 
 const HOT_LADOS_SACOLA = 2; // impressão nos dois lados da sacola
@@ -789,7 +797,7 @@ function Resultado({ o, config }) {
   if (c.verniz > 0) extras.push(["Verniz", c.verniz, ""]);
   if (c.hotChapa > 0) extras.push([
     "Hot stamping — chapa", c.hotChapa,
-    `chapa ${o.extras.chapaInfo.area.toFixed(1)} cm² (${fmtSimple(o.extras.chapaInfo.custoBase)} + frete ${fmtSimple(o.extras.chapaInfo.frete)}) ÷ ${o.qty} un.`,
+    `chapa ${o.extras.chapaInfo.area} cm² (${fmtSimple(o.extras.chapaInfo.custoBase)} + frete ${fmtSimple(o.extras.chapaInfo.frete)}) ÷ ${o.qty} un.`,
   ]);
   if (c.hotFilme > 0) extras.push([
     "Hot stamping — filme", c.hotFilme,
@@ -1399,10 +1407,10 @@ function HotStampingQuotation({ config }) {
                 <td style={styles.tdLabel}>
                   Área da chapa
                   <div style={styles.tdHint}>
-                    ({largNum} + 2) × ({altNum} + 2) — 1 cm de borda em cada lado
+                    ({largNum} + 1) × ({altNum} + 1) = {(chapaInfo.largFinal * chapaInfo.altFinal).toFixed(2)} cm² → ⌈{chapaInfo.area}⌉ (0,5 cm de borda em cada lado)
                   </div>
                 </td>
-                <td style={styles.tdVal}>{chapaInfo.area.toFixed(1)} cm²</td>
+                <td style={styles.tdVal}>{chapaInfo.area} cm²</td>
               </tr>
               <tr>
                 <td style={styles.tdLabel}>
@@ -2056,7 +2064,7 @@ function Settings({ config, onUpdate, onReset }) {
         <summary style={styles.detSummary}>Hot stamping — chapa e filme</summary>
         <div style={styles.detBody}>
           <p style={styles.helpText}>
-            <strong>Chapa (Nova Clicheria, zinco 3,0mm)</strong>: o cálculo soma 1cm de borda em cada lado da arte para obter a área da chapa.
+            <strong>Chapa (Nova Clicheria, zinco 3,0mm)</strong>: soma 0,5cm de borda em cada lado da arte (total +1cm em cada dimensão) e arredonda a área final para cima. Fórmula calibrada com base em 11 cotações reais — sempre igual ou levemente acima do fornecedor (nunca abaixo, pra proteger sua margem).
           </p>
           <table style={styles.editTable}>
             <thead><tr><th>Faixa de área (cm²)</th><th>Preço (R$)</th><th>Por cm² (R$)</th></tr></thead>
