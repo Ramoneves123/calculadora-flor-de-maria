@@ -296,6 +296,8 @@ const CONFIG_PADRAO = {
   laminacao: { ...LAMINACAO_BASE },
   hotChapaFaixas: [...HOT_CHAPA_FAIXAS_BASE],
   hotChapaFrete: 50.00, // frete por chapa (Nova Clicheria é de fora)
+  hotStampMarkup: 1.5, // multiplicador aplicado sobre o custo total do hot stamping
+                       // (cobre mão de obra, energia da prensa, montagem e lucro)
   hotFilme: {
     largura_mm: 640,
     comprimento_m: 122,
@@ -320,7 +322,7 @@ const CONFIG_PADRAO = {
 // PERSISTÊNCIA
 // =====================================================================
 
-const STORAGE_KEY = "calc_sacolas_papel_v14";
+const STORAGE_KEY = "calc_sacolas_papel_v16";
 
 async function loadConfig() {
   try {
@@ -485,15 +487,22 @@ function calcOrcamento(input, config) {
   const custoVerniz = usaVerniz ? config.vernizPorSacola : 0;
 
   // 8) Hot stamping (chapa amortizada pela tiragem + filme por sacola)
+  //    O custo bruto (chapa + filme) é multiplicado pelo markup do hot stamping
+  //    (padrão 1,5x) para cobrir mão de obra, energia da prensa e lucro.
   let chapaInfo = { area: 0, custo: 0 };
   let filmeInfo = { areaArte: 0, custo: 0 };
+  let hotChapaCustoBase = 0;
+  let hotFilmeCustoBase = 0;
   let hotChapaPorSacola = 0;
   let hotFilmePorSacola = 0;
+  const hotMarkup = Number(config.hotStampMarkup) || 1;
   if (usaHotStamp) {
     chapaInfo = calcChapa(hotLarg, hotAlt, config);
     filmeInfo = calcFilmePorSacola(hotLarg, hotAlt, config);
-    hotChapaPorSacola = chapaInfo.custo / qty;
-    hotFilmePorSacola = filmeInfo.custo;
+    hotChapaCustoBase = chapaInfo.custo / qty;
+    hotFilmeCustoBase = filmeInfo.custo;
+    hotChapaPorSacola = hotChapaCustoBase * hotMarkup;
+    hotFilmePorSacola = hotFilmeCustoBase * hotMarkup;
   }
 
   // ── Fórmula oficial da Flor de Maria ────────────────────────────────
@@ -530,7 +539,7 @@ function calcOrcamento(input, config) {
       precoInsumosProducao,
       somaExtras,
     },
-    extras: { chapaInfo, filmeInfo, laminacaoIndisponivel, numChapas, chapasExtras, consumoPapelSacola, impressaoSacola },
+    extras: { chapaInfo, filmeInfo, laminacaoIndisponivel, numChapas, chapasExtras, consumoPapelSacola, impressaoSacola, hotChapaCustoBase, hotFilmeCustoBase, hotMarkup },
     custoUnitarioTotal,
     precoVendaUnit,
     precoVendaUnitComDesconto,
@@ -797,11 +806,11 @@ function Resultado({ o, config }) {
   if (c.verniz > 0) extras.push(["Verniz", c.verniz, ""]);
   if (c.hotChapa > 0) extras.push([
     "Hot stamping — chapa", c.hotChapa,
-    `chapa ${o.extras.chapaInfo.area} cm² (${fmtSimple(o.extras.chapaInfo.custoBase)} + frete ${fmtSimple(o.extras.chapaInfo.frete)}) ÷ ${o.qty} un.`,
+    `chapa ${o.extras.chapaInfo.area} cm² (${fmtSimple(o.extras.chapaInfo.custoBase)} + frete ${fmtSimple(o.extras.chapaInfo.frete)}) ÷ ${o.qty} un. = ${fmtSimple(o.extras.hotChapaCustoBase)} × markup ${o.extras.hotMarkup}x`,
   ]);
   if (c.hotFilme > 0) extras.push([
     "Hot stamping — filme", c.hotFilme,
-    `${(o.extras.filmeInfo?.areaFilmeSacola || 0).toFixed(0)} cm² de filme/sacola (bobina ${(config.hotFilme.largura_mm/10).toFixed(0)}cm × 2 batidas) + ${(config.hotFilme.margem_sobra * 100).toFixed(0)}% sobra`,
+    `${(o.extras.filmeInfo?.areaFilmeSacola || 0).toFixed(0)} cm² de filme/sacola (bobina ${(config.hotFilme.largura_mm/10).toFixed(0)}cm × 2 batidas) + ${(config.hotFilme.margem_sobra * 100).toFixed(0)}% sobra = ${fmtSimple(o.extras.hotFilmeCustoBase)} × markup ${o.extras.hotMarkup}x`,
   ]);
 
   return (
@@ -930,7 +939,10 @@ function calcOrcamentoPlastico(input, config) {
   }
 
   const ladosEfetivos = cat.pinturaApenasUmLado ? 1 : Math.max(1, lados);
-  const custoPintura = (cores || 0) * ladosEfetivos * config.pinturaPorCorPorLado;
+  // A 1ª cor já está inclusa no preço base da tabela. Só cobra pelas cores
+  // EXTRAS (a partir da 2ª cor em diante).
+  const coresExtras = Math.max(0, (cores || 0) - 1);
+  const custoPintura = coresExtras * ladosEfetivos * config.pinturaPorCorPorLado;
 
   const precoUnitarioBruto = precoBase + custoPintura;
   const precoUnitarioFinal = precoUnitarioBruto * (1 - desconto);
@@ -1022,7 +1034,7 @@ function PlasticCalculator({ config }) {
           </Field>
         </div>
         <small style={styles.hint}>
-          Acréscimo de {fmt(config.pinturaPorCorPorLado)} por cor por lado
+          A 1ª cor já está inclusa. Acréscimo de {fmt(config.pinturaPorCorPorLado)} por cor extra por lado (a partir da 2ª cor).
         </small>
 
         {/* Cores disponíveis — expansível, só mostra ao clicar */}
@@ -1082,7 +1094,9 @@ function PlasticCalculator({ config }) {
 }
 
 function ResultadoPlastico({ o, config }) {
-  const totalPintura = o.cores * o.lados;
+  // A 1ª cor já está inclusa no preço base — só as extras entram na conta.
+  const coresExtras = Math.max(0, (o.cores || 0) - 1);
+  const totalPintura = coresExtras * o.lados;
   return (
     <>
       <h2 style={styles.cardTitle}>Resultado</h2>
@@ -1102,9 +1116,9 @@ function ResultadoPlastico({ o, config }) {
           </tr>
           <tr>
             <td style={styles.tdLabel}>
-              Pintura
+              Pintura (cores extras)
               <div style={styles.tdHint}>
-                {o.cores} cor{o.cores !== 1 ? "es" : ""} × {o.lados} lado{o.lados > 1 ? "s" : ""} = {totalPintura} × {fmt(config.pinturaPorCorPorLado)}
+                {o.cores} cor{o.cores !== 1 ? "es" : ""} selecionada{o.cores !== 1 ? "s" : ""} — 1ª inclusa, {coresExtras} extra{coresExtras !== 1 ? "s" : ""} × {o.lados} lado{o.lados > 1 ? "s" : ""} = {totalPintura} × {fmt(config.pinturaPorCorPorLado)}
               </div>
             </td>
             <td style={styles.tdVal}>{fmt(o.componentes.pintura)}</td>
@@ -1342,8 +1356,11 @@ function HotStampingQuotation({ config }) {
   [largNum, altNum, ladosFilme, config]);
 
   const qtyValido = qtyNum > 0;
-  const chapaPorSacola = qtyValido ? chapaInfo.custo / qtyNum : 0;
-  const filmePorSacola = filmeInfo.custo;
+  const hotMarkup = Number(config.hotStampMarkup) || 1;
+  const chapaCustoBase = qtyValido ? chapaInfo.custo / qtyNum : 0;
+  const filmeCustoBase = filmeInfo.custo;
+  const chapaPorSacola = chapaCustoBase * hotMarkup;
+  const filmePorSacola = filmeCustoBase * hotMarkup;
   const totalPorSacola = chapaPorSacola + filmePorSacola;
   const totalPedido = totalPorSacola * qtyNum;
 
@@ -1436,13 +1453,22 @@ function HotStampingQuotation({ config }) {
                 <td style={styles.tdVal}><strong>{fmtSimple(chapaInfo.custo)}</strong></td>
               </tr>
               {qtyValido && (
-                <tr>
-                  <td style={styles.tdLabel}>
-                    Diluída pela tiragem
-                    <div style={styles.tdHint}>{fmtSimple(chapaInfo.custo)} ÷ {qtyNum.toLocaleString("pt-BR")} un.</div>
-                  </td>
-                  <td style={styles.tdVal}>{fmt(chapaPorSacola)} <span style={styles.tdHint}>/ sacola</span></td>
-                </tr>
+                <>
+                  <tr>
+                    <td style={styles.tdLabel}>
+                      Diluída pela tiragem (custo)
+                      <div style={styles.tdHint}>{fmtSimple(chapaInfo.custo)} ÷ {qtyNum.toLocaleString("pt-BR")} un.</div>
+                    </td>
+                    <td style={styles.tdVal}>{fmt(chapaCustoBase)} <span style={styles.tdHint}>/ sacola</span></td>
+                  </tr>
+                  <tr style={styles.trTotal}>
+                    <td style={styles.tdLabel}>
+                      Com markup {hotMarkup}x
+                      <div style={styles.tdHint}>cobre mão de obra, energia e lucro</div>
+                    </td>
+                    <td style={styles.tdVal}><strong>{fmt(chapaPorSacola)}</strong> <span style={styles.tdHint}>/ sacola</span></td>
+                  </tr>
+                </>
               )}
             </tbody>
           </table>
@@ -1484,10 +1510,17 @@ function HotStampingQuotation({ config }) {
                 </td>
                 <td style={styles.tdVal}>{fmt(filmeInfo.custoPorCm2 || 0)}</td>
               </tr>
+              <tr>
+                <td style={styles.tdLabel}>
+                  Filme por sacola (custo)
+                  <div style={styles.tdHint}>com {(config.hotFilme.margem_sobra * 100).toFixed(0)}% de sobra</div>
+                </td>
+                <td style={styles.tdVal}>{fmt(filmeCustoBase)}</td>
+              </tr>
               <tr style={styles.trTotal}>
                 <td style={styles.tdLabel}>
-                  <strong>Filme por sacola</strong>
-                  <div style={styles.tdHint}>com {(config.hotFilme.margem_sobra * 100).toFixed(0)}% de sobra</div>
+                  <strong>Com markup {hotMarkup}x</strong>
+                  <div style={styles.tdHint}>cobre mão de obra, energia e lucro</div>
                 </td>
                 <td style={styles.tdVal}><strong>{fmt(filmePorSacola)}</strong></td>
               </tr>
@@ -2100,6 +2133,15 @@ function Settings({ config, onUpdate, onReset }) {
           <NumberRow label="Frete por chapa (R$) — cobrado pela clicheria de fora"
                      value={draft.hotChapaFrete ?? 0} step="1"
                      onChange={(v) => setDraft({ ...draft, hotChapaFrete: v })} />
+
+          <div style={{ padding: "12px 14px", background: palette.accentSoft, borderRadius: 8, margin: "14px 0" }}>
+            <p style={{ ...styles.helpText, margin: 0, marginBottom: 8 }}>
+              <strong>Markup do hot stamping</strong>: multiplicador aplicado sobre o custo total do hot stamping (chapa + filme). Cobre mão de obra pra operar a prensa, energia consumida, montagem e lucro. Padrão <strong>1,5x</strong> — ajuste pra mais se quiser mais margem ou pra 1,0x pra repassar só o custo (sem lucro).
+            </p>
+            <NumberRow label="Markup do hot stamping (ex: 1.5 = cobra 50% a mais que o custo)"
+                       value={draft.hotStampMarkup ?? 1.5} step="0.1"
+                       onChange={(v) => setDraft({ ...draft, hotStampMarkup: v })} />
+          </div>
 
           <p style={styles.helpText} >
             <strong>Filme</strong>: cada batida da máquina consome uma faixa de <strong>largura da bobina × altura da arte</strong> (não apenas a área da arte — a largura da bobina toda é desperdiçada em cada batida). Cada sacola tem 2 batidas (dois lados). Use "Aproveitamento da sobra" para reduzir esse desperdício se a sobra da bobina for reaproveitada em outros pedidos.
