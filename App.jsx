@@ -332,7 +332,7 @@ const CONFIG_PADRAO = {
 // PERSISTÊNCIA
 // =====================================================================
 
-const STORAGE_KEY = "calc_sacolas_papel_v20";
+const STORAGE_KEY = "calc_sacolas_papel_v22";
 
 async function loadConfig() {
   try {
@@ -678,7 +678,7 @@ function App() {
         {admin && tab === "config" && <Settings config={config} onUpdate={updateConfig} onReset={resetConfig} />}
       </main>
 
-      <footer style={styles.footer}>
+      <footer className="app-footer" style={styles.footer}>
         {admin
           ? "Modo administrador · As configurações ficam salvas neste navegador."
           : "Flor de Maria Embalagens · Os preços exibidos são finais, sem desconto. Negociações devem ser alinhadas com a administração."
@@ -1015,8 +1015,190 @@ function GerarOrcamentoModal({ o, config, onClose }) {
   const dataEmissao = `${String(hoje.getDate()).padStart(2, "0")}/${String(hoje.getMonth() + 1).padStart(2, "0")}/${hoje.getFullYear()}`;
   const dataRodape = `${dataEmissao} ${String(hoje.getHours()).padStart(2, "0")}:${String(hoje.getMinutes()).padStart(2, "0")}`;
 
+  // Monta o HTML do orçamento isolado (para abrir em nova janela/aba e imprimir).
+  // Essa abordagem funciona bem em desktop E mobile (iOS/Android) — não depende
+  // de `visibility: hidden` no DOM principal, que falha em alguns navegadores móveis.
+  const montarHTMLOrcamento = () => {
+    const valorUn = o.precoVendaUnitComDesconto.toFixed(2).replace(".", ",");
+    const valorTotal = o.totalVenda.toFixed(2).replace(".", ",");
+    const titulo = `Orçamento ${numOrc} - Flor de Maria`;
+    return `<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>${titulo}</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, sans-serif; color: #222; font-size: 12px; padding: 20mm 18mm; background: #fff; }
+  .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
+  .logo { width: 80px; height: 80px; background: #8B111C; padding: 8px; border-radius: 4px; object-fit: contain; }
+  .empresa { text-align: right; font-size: 11px; line-height: 1.5; }
+  .empresa-nome { font-size: 14px; font-weight: 700; margin-bottom: 2px; }
+  .sep { border-top: 1px solid #ddd; margin: 0 0 14px 0; }
+  .linha { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 12px; }
+  .destinatario { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; font-size: 12px; }
+  .titulo-itens { text-align: center; font-size: 16px; font-weight: 700; padding: 10px 0; border-bottom: 3px solid #8B111C; margin-bottom: 14px; }
+  .grupo { background: #f5f5f5; padding: 8px 12px; font-weight: 600; font-size: 13px; border-left: 4px solid #8B111C; margin-bottom: 8px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 11px; }
+  th, td { padding: 7px; border: 1px solid #ddd; text-align: left; }
+  th { background: #f5f5f5; font-weight: 600; }
+  .right { text-align: right; }
+  .total-row { background: #fafafa; font-weight: 600; }
+  .totais { text-align: right; margin-bottom: 20px; }
+  .subtotal { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  .liquido { font-size: 18px; font-weight: 700; color: #8B111C; }
+  .obs-titulo { font-weight: 700; font-size: 13px; margin-bottom: 8px; }
+  .obs-lista { padding: 10px 10px 10px 28px; border: 1px solid #ddd; border-radius: 4px; font-size: 10.5px; line-height: 1.5; color: #333; }
+  .obs-lista li { margin-bottom: 4px; }
+  .pagamento { font-weight: 700; font-size: 13px; margin: 18px 0 32px 0; }
+  .assinaturas { display: flex; justify-content: space-around; margin-top: 42px; font-size: 11px; }
+  .assinatura { text-align: center; width: 40%; }
+  .assinatura-linha { border-top: 1px solid #222; padding-top: 6px; }
+  .rodape { display: flex; justify-content: space-between; margin-top: 36px; padding-top: 10px; border-top: 1px solid #ddd; font-size: 10px; color: #666; }
+  @page { size: A4; margin: 0; }
+  @media print {
+    body { padding: 18mm 15mm; }
+    .no-print { display: none !important; }
+  }
+  .botoes-topo { position: sticky; top: 0; background: #f5f0e8; padding: 12px; margin: -20mm -18mm 18px -18mm; border-bottom: 2px solid #8B111C; text-align: center; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .botoes-topo button { padding: 10px 18px; border: none; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .btn-print { background: #8B111C; color: #fff; }
+  .btn-close { background: #ccc; color: #222; }
+</style>
+</head>
+<body>
+  <div class="botoes-topo no-print">
+    <button class="btn-print" onclick="window.print()">🖨️ Imprimir / Salvar PDF</button>
+    <button class="btn-close" onclick="window.close()">Fechar</button>
+  </div>
+
+  <div class="header">
+    <img src="${LOGO_DATA_URL}" alt="Flor de Maria" class="logo" />
+    <div class="empresa">
+      <div class="empresa-nome">FLOR DE MARIA EIRELI</div>
+      <div>CNPJ: 22.914.879/0001-10</div>
+      <div>RUA BAHIA, 613 - CENTRO</div>
+      <div>ITINGA DO MARANHÃO - MA</div>
+      <div>FONE: 0800 222 0055</div>
+    </div>
+  </div>
+  <hr class="sep" />
+
+  <div class="linha"><div><strong>ORÇAMENTO Nº:</strong> ${numOrc}</div><div><strong>VALIDADE:</strong> ${validade}</div></div>
+  <div class="linha">
+    <div>
+      <div><strong>EMISSÃO:</strong> ${dataEmissao}</div>
+      <div><strong>VENDEDOR:</strong> ${vendedor || "—"}</div>
+    </div>
+    <div><strong>PRAZO DE ENTREGA:</strong> ${prazoEntrega}</div>
+  </div>
+  <hr class="sep" />
+
+  <div class="destinatario">
+    <div>
+      <div><strong>DESTINATÁRIO:</strong> ${destinatario || "—"}</div>
+      <div><strong>EMAIL:</strong> ${email || "N/A"}</div>
+      <div><strong>CNPJ/CPF:</strong> ${cnpj || "N/A"}</div>
+    </div>
+    <div>
+      <div><strong>RESPONSÁVEL:</strong> ${responsavel || "—"}</div>
+      <div><strong>TELEFONE:</strong> ${telefone || "0"}</div>
+      <div><strong>CIDADE - UF:</strong> ${cidade || "—"}</div>
+    </div>
+  </div>
+
+  <div class="titulo-itens">ITENS DO PEDIDO - PAPEL</div>
+
+  ${grupo ? `<div class="grupo">Grupo ${grupo}</div>` : ""}
+
+  <table>
+    <thead>
+      <tr>
+        <th>Qtd</th><th>Dimensão</th><th>Papel</th><th>Modelo</th>
+        <th>Cor</th><th>Alça</th><th class="right">Valor UN</th><th class="right">Total</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>${o.qty}</td>
+        <td>${o.modelo.code} - ${o.modelo.dim.toUpperCase()}</td>
+        <td>${o.papel.nome}</td>
+        <td>SACOLA DE PAPEL COM ALÇA</td>
+        <td>N/A</td>
+        <td>C/Alça - ${o.alca.nome}</td>
+        <td class="right">${valorUn}</td>
+        <td class="right">${valorTotal}</td>
+      </tr>
+      <tr class="total-row">
+        <td>${o.qty}</td>
+        <td colspan="6"></td>
+        <td class="right">${valorTotal}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="totais">
+    <div class="subtotal">SUBTOTAL: R$ ${valorTotal}</div>
+    <div class="liquido">VALOR LÍQUIDO: R$ ${valorTotal}</div>
+  </div>
+
+  <div class="obs-titulo">OBSERVAÇÕES:</div>
+  <ol class="obs-lista">
+    <li><strong>Reservamo-nos o direito de faturar e entregar 10% a mais ou menos da quantidade solicitada.</strong> (Essa margem é comum na fabricação de sacolas personalizadas).</li>
+    <li>Frete Grátis apenas para Marabá - PA e Imperatriz - MA. Para demais regiões o frete é por conta do cliente.</li>
+    <li>O prazo de entrega combinado começará a vigorar a partir da arte aprovada e pagamento total ou parcial do pedido.</li>
+    <li>Nos pedidos de sacolas cuja especificação de cor não contenha indicação de código Pantone (PMS), poderá haver variação de tonalidade em relação a pedidos anteriores. Tal variação decorre das limitações técnicas do processo de produção e da ausência de referência exata para correspondência de cor. Sendo assim, não responsabilizamos por eventuais diferenças de tonalidade entre os lotes, desde que mantidos dentro dos padrões aceitáveis de variação do setor.</li>
+    <li>As caixas personalizadas adquiridas serão enviadas desmontadas, em razão das limitações logísticas e da necessidade de otimização do acondicionamento para transporte. Tal procedimento visa garantir a integridade dos produtos e a redução de custos com frete.</li>
+    <li>Ao ser autorizada (por meio eletrônico ou assinado), essa proposta se valida formalmente como CONTRATO DE VENDA.</li>
+  </ol>
+
+  <div class="pagamento">Forma de Pagamento: ${formaPagamento}</div>
+
+  <div class="assinaturas">
+    <div class="assinatura">
+      <div class="assinatura-linha">
+        <strong>${vendedor || "VENDEDOR"}</strong>
+        <div>Vendedor(a)</div>
+      </div>
+    </div>
+    <div class="assinatura">
+      <div class="assinatura-linha">
+        <strong>${destinatario || "CLIENTE"}</strong>
+        <div>Cliente</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="rodape">
+    <span>${dataRodape}</span>
+    <span>Página 1 de 1</span>
+    <span>www.flordemariaemb.com.br</span>
+  </div>
+</body>
+</html>`;
+  };
+
   const imprimir = () => {
-    window.print();
+    const html = montarHTMLOrcamento();
+    // Abre nova janela/aba com o orçamento isolado — funciona em desktop e mobile
+    const w = window.open("", "_blank");
+    if (!w) {
+      alert("Habilite popups neste navegador para gerar o orçamento imprimível.");
+      return;
+    }
+    w.document.open();
+    w.document.write(html);
+    w.document.close();
+    // Em desktop, dispara print automaticamente após carregar.
+    // Em mobile, o usuário usa o botão imprimir na própria página (iOS não aceita print automático).
+    w.onload = () => {
+      // Só auto-imprime em desktop (evita loop estranho no iOS)
+      const ehMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+      if (!ehMobile) {
+        setTimeout(() => w.print(), 300);
+      }
+    };
   };
 
   const abrirWhatsApp = () => {
@@ -1030,25 +1212,6 @@ function GerarOrcamentoModal({ o, config, onClose }) {
 
   return (
     <>
-      {/* CSS de impressão — só mostra o orçamento, esconde o resto */}
-      <style>{`
-        @media print {
-          body * { visibility: hidden !important; }
-          .orc-print, .orc-print * { visibility: visible !important; }
-          .orc-print {
-            position: absolute !important;
-            left: 0 !important;
-            top: 0 !important;
-            width: 100% !important;
-            padding: 20mm !important;
-            background: white !important;
-            box-shadow: none !important;
-          }
-          .orc-no-print { display: none !important; }
-          @page { size: A4; margin: 0; }
-        }
-      `}</style>
-
       {/* Overlay escuro */}
       <div
         className="orc-no-print"
@@ -1342,7 +1505,7 @@ function ComparadorTiragens({ o, config }) {
   const precoAtual = o.precoVendaUnitComDesconto;
 
   return (
-    <div style={{
+    <div className="comparador-tiragens" style={{
       marginTop: 20,
       padding: "16px 18px",
       background: palette.accentSoft,
@@ -1355,13 +1518,13 @@ function ComparadorTiragens({ o, config }) {
       <p style={{ ...styles.helpText, marginTop: 0, marginBottom: 12, fontSize: 13 }}>
         Mesmo pedido em outras quantidades — útil pra mostrar ao cliente o ganho com volume.
       </p>
-      <table className="app-table" style={styles.table}>
+      <table style={{ ...styles.table, width: "100%", tableLayout: "auto" }}>
         <thead>
           <tr>
-            <th style={{ textAlign: "left", padding: "6px 8px", fontSize: 12, color: palette.inkSoft }}>Tiragem</th>
-            <th style={{ textAlign: "right", padding: "6px 8px", fontSize: 12, color: palette.inkSoft }}>Preço/sacola</th>
-            <th style={{ textAlign: "right", padding: "6px 8px", fontSize: 12, color: palette.inkSoft }}>Total do pedido</th>
-            <th style={{ textAlign: "right", padding: "6px 8px", fontSize: 12, color: palette.inkSoft }}>Economia/un</th>
+            <th style={{ textAlign: "left", padding: "6px 4px", fontSize: 12, color: palette.inkSoft, whiteSpace: "nowrap" }}>Tiragem</th>
+            <th style={{ textAlign: "right", padding: "6px 4px", fontSize: 12, color: palette.inkSoft, whiteSpace: "nowrap" }}>Preço/un</th>
+            <th style={{ textAlign: "right", padding: "6px 4px", fontSize: 12, color: palette.inkSoft, whiteSpace: "nowrap" }}>Total</th>
+            <th style={{ textAlign: "right", padding: "6px 4px", fontSize: 12, color: palette.inkSoft, whiteSpace: "nowrap" }}>Economia</th>
           </tr>
         </thead>
         <tbody>
@@ -1377,17 +1540,17 @@ function ComparadorTiragens({ o, config }) {
                 background: atual ? palette.card : "transparent",
                 fontWeight: atual ? 600 : 400,
               }}>
-                <td style={{ padding: "8px", fontSize: 14 }}>
-                  {qty.toLocaleString("pt-BR")} un.
-                  {atual && <span style={{ marginLeft: 6, fontSize: 11, color: palette.accent, fontWeight: 700 }}>(atual)</span>}
+                <td style={{ padding: "8px 4px", fontSize: 13, whiteSpace: "nowrap" }}>
+                  {qty.toLocaleString("pt-BR")}
+                  {atual && <span style={{ marginLeft: 4, fontSize: 10, color: palette.accent, fontWeight: 700 }}>(atual)</span>}
                 </td>
-                <td style={{ padding: "8px", textAlign: "right", fontSize: 14 }}>
+                <td style={{ padding: "8px 4px", textAlign: "right", fontSize: 13, whiteSpace: "nowrap" }}>
                   {fmtSimple(preco)}
                 </td>
-                <td style={{ padding: "8px", textAlign: "right", fontSize: 14 }}>
+                <td style={{ padding: "8px 4px", textAlign: "right", fontSize: 13, whiteSpace: "nowrap" }}>
                   {fmtSimple(total)}
                 </td>
-                <td style={{ padding: "8px", textAlign: "right", fontSize: 13, color: economia > 0.01 ? palette.good : (economia < -0.01 ? palette.err : palette.inkSoft) }}>
+                <td style={{ padding: "8px 4px", textAlign: "right", fontSize: 12, whiteSpace: "nowrap", color: economia > 0.01 ? palette.good : (economia < -0.01 ? palette.err : palette.inkSoft) }}>
                   {Math.abs(economia) < 0.01 ? "—" : (economia > 0 ? `-${fmtSimple(economia)}` : `+${fmtSimple(-economia)}`)}
                 </td>
               </tr>
@@ -2980,18 +3143,28 @@ details summary:before {
 }
 details[open] summary:before { transform: rotate(90deg); }
 
-/* --- RESPONSIVO: MOBILE --- */
+/* --- RESPONSIVO: MOBILE (até 700px) --- */
 @media (max-width: 700px) {
-  /* Header mais compacto */
+  /* Header compacto */
   .app-header-inner { padding: 0 16px !important; }
   .app-title { font-size: 20px !important; }
   .app-subtitle { font-size: 12px !important; }
-  /* Logo menor */
   .app-logo { width: 42px !important; height: 42px !important; }
-  /* Cards com menos padding */
-  .app-card { padding: 16px !important; }
-  .app-main { padding: 0 12px !important; }
-  /* Nav horizontal com scroll se precisar */
+
+  /* === MAIN edge-to-edge: cards ocupam a tela toda, sem margem lateral === */
+  .app-main { padding: 0 !important; }
+  .app-card {
+    padding: 18px 16px !important;
+    border-left: none !important;
+    border-right: none !important;
+    border-radius: 0 !important;
+  }
+  .app-calc-grid { grid-template-columns: 1fr !important; gap: 0 !important; }
+
+  /* Rodapé com padding */
+  .app-footer { padding: 16px !important; margin: 24px 0 0 !important; }
+
+  /* Nav horizontal com scroll */
   .app-nav {
     overflow-x: auto; -webkit-overflow-scrolling: touch;
     flex-wrap: nowrap !important; justify-content: flex-start !important;
@@ -3000,19 +3173,34 @@ details[open] summary:before { transform: rotate(90deg); }
   .app-nav button {
     flex-shrink: 0; font-size: 13px !important; padding: 8px 12px !important;
   }
-  /* Grid principal: uma coluna só */
-  .app-calc-grid { grid-template-columns: 1fr !important; gap: 16px !important; }
-  /* Tabelas com fonte menor */
+
+  /* Tabelas compactas */
   .app-table { font-size: 13px !important; }
-  /* Modal do orçamento: ajustes */
+  .app-table td, .app-table th { padding: 7px 6px !important; }
+
+  /* Comparador de tiragens: fonte menor, padding apertado */
+  .comparador-tiragens { padding: 14px 14px !important; }
+  .comparador-tiragens table { font-size: 12px !important; }
+  .comparador-tiragens th, .comparador-tiragens td {
+    padding: 6px 4px !important; white-space: nowrap;
+  }
+
+  /* Modal do orçamento */
   .orc-modal-form { grid-template-columns: repeat(2, 1fr) !important; }
   .orc-modal-preview { padding: 16px !important; font-size: 10px !important; }
-  .orc-modal-topbar { flex-wrap: wrap; gap: 8px !important; }
+  .orc-modal-topbar { flex-wrap: wrap; gap: 8px !important; padding: 12px 16px !important; }
   .orc-modal-topbar button { font-size: 12px !important; padding: 8px 12px !important; }
+
+  /* Buscar modelo: tabela mais compacta */
+  .finder-table { font-size: 12px !important; }
+  .finder-table th, .finder-table td { padding: 6px 4px !important; }
 }
 
-/* --- RESPONSIVO: CELULAR BEM PEQUENO --- */
+/* --- RESPONSIVO: CELULAR BEM PEQUENO (até 400px) --- */
 @media (max-width: 400px) {
+  .app-title { font-size: 18px !important; }
+  .app-card { padding: 14px 12px !important; }
+  .comparador-tiragens { padding: 12px 10px !important; }
   .orc-modal-form { grid-template-columns: 1fr !important; }
   .orc-modal-preview { padding: 10px !important; font-size: 9px !important; }
 }
