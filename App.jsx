@@ -336,7 +336,7 @@ const CONFIG_PADRAO = {
 // PERSISTÊNCIA
 // =====================================================================
 
-const STORAGE_KEY = "calc_sacolas_papel_v23";
+const STORAGE_KEY = "calc_sacolas_papel_v24";
 
 async function loadConfig() {
   try {
@@ -611,6 +611,22 @@ function App() {
   const [tab, setTab] = useState("calc");
   const admin = isAdmin();
 
+  // Carrinho de itens do orçamento (persiste entre as abas Papel e Plástico)
+  // Cada item tem: { id, tipo: 'papel'|'plastico', resumo, precoUnit, total, dados... }
+  const [itens, setItens] = useState([]);
+  const [mostrarOrcamento, setMostrarOrcamento] = useState(false);
+
+  const adicionarItem = (item) => {
+    setItens((atuais) => [...atuais, { ...item, id: Date.now() + Math.random() }]);
+  };
+  const removerItem = (id) => {
+    setItens((atuais) => atuais.filter((i) => i.id !== id));
+  };
+  const limparCarrinho = () => {
+    if (!confirm("Remover todos os itens do orçamento?")) return;
+    setItens([]);
+  };
+
   useEffect(() => {
     loadConfig().then((c) => {
       setConfig(c);
@@ -684,8 +700,8 @@ function App() {
       </header>
 
       <main className="app-main" style={styles.main}>
-        {tab === "calc" && <Calculator config={config} admin={admin} />}
-        {tab === "plastic" && <PlasticCalculator config={config} admin={admin} />}
+        {tab === "calc" && <Calculator config={config} admin={admin} onAdicionarItem={adicionarItem} itensNoCarrinho={itens.length} />}
+        {tab === "plastic" && <PlasticCalculator config={config} admin={admin} onAdicionarItem={adicionarItem} itensNoCarrinho={itens.length} />}
         {admin && tab === "cotacao" && <QuotationHub config={config} onUpdate={updateConfig} />}
         {tab === "buscar" && <ModeloFinder config={config} onSelect={(code) => setTab("calc")} />}
         {admin && tab === "config" && <Settings config={config} onUpdate={updateConfig} onReset={resetConfig} />}
@@ -697,13 +713,33 @@ function App() {
           : "Flor de Maria Embalagens · Os preços exibidos são finais, sem desconto. Negociações devem ser alinhadas com a administração."
         }
       </footer>
+
+      {/* Barra do carrinho (fixa no rodapé quando há itens) */}
+      {itens.length > 0 && (
+        <CarrinhoBar
+          itens={itens}
+          onVerOrcamento={() => setMostrarOrcamento(true)}
+          onLimpar={limparCarrinho}
+        />
+      )}
+
+      {/* Modal de orçamento com múltiplos itens */}
+      {mostrarOrcamento && (
+        <GerarOrcamentoModal
+          itens={itens}
+          config={config}
+          onClose={() => setMostrarOrcamento(false)}
+          onRemoverItem={removerItem}
+          onLimparCarrinho={() => { setItens([]); setMostrarOrcamento(false); }}
+        />
+      )}
     </div>
   );
 }
 
 // ---------- Calculadora principal ----------
 
-function Calculator({ config, admin }) {
+function Calculator({ config, admin, onAdicionarItem, itensNoCarrinho }) {
   const [modelCode, setModelCode]   = useState(config.modelos[4].code); // SP 4003 default
   const [paperId, setPaperId]       = useState(config.papeis[2].id);    // OFFSET 180 default
   const [qty, setQty]               = useState("1000");
@@ -831,16 +867,34 @@ function Calculator({ config, admin }) {
       <section className="app-card" style={{ ...styles.card, ...styles.resultCard }}>
         {orcamento.erro
           ? <p style={styles.error}>{orcamento.erro}</p>
-          : <Resultado o={orcamento} config={config} admin={admin} />
+          : <Resultado o={orcamento} config={config} admin={admin} onAdicionarItem={onAdicionarItem} />
         }
       </section>
     </div>
   );
 }
 
-function Resultado({ o, config, admin }) {
+function Resultado({ o, config, admin, onAdicionarItem }) {
   const c = o.componentes;
-  const [mostrarOrcamento, setMostrarOrcamento] = useState(false);
+  const [adicionado, setAdicionado] = useState(false);
+
+  const handleAdicionar = () => {
+    // Monta um "item" leve pro carrinho — só o essencial pro orçamento
+    const item = {
+      tipo: "papel",
+      modeloCode: o.modelo.code,
+      modeloDim: o.modelo.dim,
+      papelNome: o.papel.nome,
+      alcaNome: o.alca.nome,
+      qty: o.qty,
+      precoUnit: o.precoVendaUnitComDesconto,
+      total: o.totalVenda,
+      coresLogomarca: o.extras.numChapas,
+    };
+    onAdicionarItem(item);
+    setAdicionado(true);
+    setTimeout(() => setAdicionado(false), 2000);
+  };
 
   // Insumos de produção (multiplicam por markup): papel+imp, cola, chapa
   const insumosProducao = [
@@ -984,7 +1038,7 @@ function Resultado({ o, config, admin }) {
           marginTop: 14,
           width: "100%",
           padding: "14px 20px",
-          background: palette.accent,
+          background: adicionado ? palette.good : palette.accent,
           color: "#fff",
           border: "none",
           borderRadius: 10,
@@ -992,10 +1046,12 @@ function Resultado({ o, config, admin }) {
           fontWeight: 700,
           cursor: "pointer",
           letterSpacing: 0.3,
+          transition: "background 0.2s",
         }}
-        onClick={() => setMostrarOrcamento(true)}
+        onClick={handleAdicionar}
+        disabled={adicionado}
       >
-        📄 Gerar orçamento imprimível
+        {adicionado ? "✓ Item adicionado ao orçamento" : "➕ Adicionar ao orçamento"}
       </button>
 
       <ComparadorTiragens o={o} config={config} />
@@ -1005,17 +1061,55 @@ function Resultado({ o, config, admin }) {
           ⓘ Só papel + impressão + cola + chapa multiplicam pelo markup. Alça, laminação, verniz e hot stamping já vêm com margem embutida no preço.
         </p>
       )}
-
-      {mostrarOrcamento && (
-        <GerarOrcamentoModal o={o} config={config} onClose={() => setMostrarOrcamento(false)} />
-      )}
     </>
   );
 }
 
+// Barra fixa no rodapé mostrando itens no carrinho de orçamento
+function CarrinhoBar({ itens, onVerOrcamento, onLimpar }) {
+  const totalGeral = itens.reduce((sum, i) => sum + (i.total || 0), 0);
+  const totalUnidades = itens.reduce((sum, i) => sum + (Number(i.qty) || 0), 0);
+  return (
+    <div style={{
+      position: "fixed", bottom: 0, left: 0, right: 0,
+      background: palette.accentDeep, color: "#fff",
+      padding: "14px 16px", zIndex: 500,
+      display: "flex", justifyContent: "space-between", alignItems: "center",
+      gap: 12, flexWrap: "wrap",
+      boxShadow: "0 -4px 20px rgba(0,0,0,0.25)",
+    }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        <div style={{ fontSize: 13, opacity: 0.85 }}>
+          🛒 {itens.length} {itens.length === 1 ? "item" : "itens"} · {totalUnidades.toLocaleString("pt-BR")} un.
+        </div>
+        <div style={{ fontSize: 18, fontWeight: 700 }}>
+          Total: {fmtSimple(totalGeral)}
+        </div>
+      </div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <button onClick={onLimpar} style={{
+          padding: "8px 12px", background: "transparent", color: "#fff",
+          border: "1px solid rgba(255,255,255,0.3)", borderRadius: 6,
+          cursor: "pointer", fontSize: 13,
+        }}>
+          Limpar
+        </button>
+        <button onClick={onVerOrcamento} style={{
+          padding: "10px 16px", background: "#fff", color: palette.accentDeep,
+          border: "none", borderRadius: 6, cursor: "pointer",
+          fontWeight: 700, fontSize: 14,
+        }}>
+          📄 Ver orçamento
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // Gera um orçamento imprimível no formato oficial da Flor de Maria.
-// Abre um modal com dados do cliente + preview do documento + botão de imprimir.
-function GerarOrcamentoModal({ o, config, onClose }) {
+// Recebe um ARRAY de itens (podem ser de papel ou plástico) e gera um PDF
+// com todos os itens listados em uma tabela, mais totais.
+function GerarOrcamentoModal({ itens, config, onClose, onRemoverItem, onLimparCarrinho }) {
   // Dados do vendedor e cliente — preenchidos pelo usuário
   const [numOrc, setNumOrc] = useState(String(Math.floor(1000 + Math.random() * 9000)));
   const [grupo, setGrupo] = useState("");
@@ -1035,13 +1129,98 @@ function GerarOrcamentoModal({ o, config, onClose }) {
   const dataEmissao = `${String(hoje.getDate()).padStart(2, "0")}/${String(hoje.getMonth() + 1).padStart(2, "0")}/${hoje.getFullYear()}`;
   const dataRodape = `${dataEmissao} ${String(hoje.getHours()).padStart(2, "0")}:${String(hoje.getMinutes()).padStart(2, "0")}`;
 
+  // Separa itens por tipo
+  const itensPapel = itens.filter((i) => i.tipo === "papel");
+  const itensPlastico = itens.filter((i) => i.tipo === "plastico");
+  const subtotalGeral = itens.reduce((s, i) => s + (i.total || 0), 0);
+  const unidadesGeral = itens.reduce((s, i) => s + (Number(i.qty) || 0), 0);
+  const subFmt = subtotalGeral.toFixed(2).replace(".", ",");
+
   // Monta o HTML do orçamento isolado (para abrir em nova janela/aba e imprimir).
   // Essa abordagem funciona bem em desktop E mobile (iOS/Android) — não depende
   // de `visibility: hidden` no DOM principal, que falha em alguns navegadores móveis.
   const montarHTMLOrcamento = () => {
-    const valorUn = o.precoVendaUnitComDesconto.toFixed(2).replace(".", ",");
-    const valorTotal = o.totalVenda.toFixed(2).replace(".", ",");
     const titulo = `Orçamento ${numOrc} - Flor de Maria`;
+
+    // Linhas HTML para cada item (papel e plástico)
+    const linhasPapel = itensPapel.map((it) => {
+      const vUn = (it.precoUnit || 0).toFixed(2).replace(".", ",");
+      const vTot = (it.total || 0).toFixed(2).replace(".", ",");
+      return `<tr>
+        <td>${it.qty}</td>
+        <td>${it.modeloCode} - ${(it.modeloDim || "").toUpperCase()}</td>
+        <td>${it.papelNome || "—"}</td>
+        <td>SACOLA DE PAPEL COM ALÇA</td>
+        <td>${it.coresLogomarca || 1} cor${(it.coresLogomarca || 1) > 1 ? "es" : ""}</td>
+        <td>C/Alça - ${it.alcaNome || "—"}</td>
+        <td class="right">${vUn}</td>
+        <td class="right">${vTot}</td>
+      </tr>`;
+    }).join("");
+
+    const linhasPlastico = itensPlastico.map((it) => {
+      const vUn = (it.precoUnit || 0).toFixed(2).replace(".", ",");
+      const vTot = (it.total || 0).toFixed(2).replace(".", ",");
+      return `<tr>
+        <td>${it.qty}</td>
+        <td>${it.modeloCode} - ${(it.modeloDim || "").toUpperCase()}</td>
+        <td>${it.categoriaNome || "—"}</td>
+        <td>SACOLA DE PLÁSTICO</td>
+        <td>${it.cores || 1} cor${(it.cores || 1) > 1 ? "es" : ""} · ${it.lados || 1} lado${(it.lados || 1) > 1 ? "s" : ""}</td>
+        <td>—</td>
+        <td class="right">${vUn}</td>
+        <td class="right">${vTot}</td>
+      </tr>`;
+    }).join("");
+
+    // Subtotais por tipo
+    const totalPapel = itensPapel.reduce((s, i) => s + (i.total || 0), 0);
+    const totalPlastico = itensPlastico.reduce((s, i) => s + (i.total || 0), 0);
+    const unPapel = itensPapel.reduce((s, i) => s + (Number(i.qty) || 0), 0);
+    const unPlastico = itensPlastico.reduce((s, i) => s + (Number(i.qty) || 0), 0);
+
+    // Blocos de tabela por tipo
+    const blocoPapel = itensPapel.length > 0 ? `
+      <div class="titulo-itens">ITENS DO PEDIDO - PAPEL</div>
+      ${grupo ? `<div class="grupo">Grupo ${grupo}</div>` : ""}
+      <table>
+        <thead>
+          <tr>
+            <th>Qtd</th><th>Dimensão</th><th>Papel</th><th>Modelo</th>
+            <th>Cor</th><th>Alça</th><th class="right">Valor UN</th><th class="right">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${linhasPapel}
+          <tr class="total-row">
+            <td>${unPapel}</td>
+            <td colspan="6"></td>
+            <td class="right">${totalPapel.toFixed(2).replace(".", ",")}</td>
+          </tr>
+        </tbody>
+      </table>
+    ` : "";
+
+    const blocoPlastico = itensPlastico.length > 0 ? `
+      <div class="titulo-itens">ITENS DO PEDIDO - PLÁSTICO</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Qtd</th><th>Dimensão</th><th>Categoria</th><th>Modelo</th>
+            <th>Cor</th><th>Acabamento</th><th class="right">Valor UN</th><th class="right">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${linhasPlastico}
+          <tr class="total-row">
+            <td>${unPlastico}</td>
+            <td colspan="6"></td>
+            <td class="right">${totalPlastico.toFixed(2).replace(".", ",")}</td>
+          </tr>
+        </tbody>
+      </table>
+    ` : "";
+
     return `<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -1128,39 +1307,13 @@ function GerarOrcamentoModal({ o, config, onClose }) {
     </div>
   </div>
 
-  <div class="titulo-itens">ITENS DO PEDIDO - PAPEL</div>
-
-  ${grupo ? `<div class="grupo">Grupo ${grupo}</div>` : ""}
-
-  <table>
-    <thead>
-      <tr>
-        <th>Qtd</th><th>Dimensão</th><th>Papel</th><th>Modelo</th>
-        <th>Cor</th><th>Alça</th><th class="right">Valor UN</th><th class="right">Total</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td>${o.qty}</td>
-        <td>${o.modelo.code} - ${o.modelo.dim.toUpperCase()}</td>
-        <td>${o.papel.nome}</td>
-        <td>SACOLA DE PAPEL COM ALÇA</td>
-        <td>N/A</td>
-        <td>C/Alça - ${o.alca.nome}</td>
-        <td class="right">${valorUn}</td>
-        <td class="right">${valorTotal}</td>
-      </tr>
-      <tr class="total-row">
-        <td>${o.qty}</td>
-        <td colspan="6"></td>
-        <td class="right">${valorTotal}</td>
-      </tr>
-    </tbody>
-  </table>
+  ${blocoPapel}
+  ${blocoPlastico}
 
   <div class="totais">
-    <div class="subtotal">SUBTOTAL: R$ ${valorTotal}</div>
-    <div class="liquido">VALOR LÍQUIDO: R$ ${valorTotal}</div>
+    <div class="subtotal">SUBTOTAL: R$ ${subFmt}</div>
+    <div class="liquido">VALOR LÍQUIDO: R$ ${subFmt}</div>
+    <div style="font-size: 11px; color: #666; margin-top: 4px;">Total geral: ${unidadesGeral.toLocaleString("pt-BR")} unidades</div>
   </div>
 
   <div class="obs-titulo">OBSERVAÇÕES:</div>
@@ -1223,7 +1376,11 @@ function GerarOrcamentoModal({ o, config, onClose }) {
 
   const abrirWhatsApp = () => {
     const tel = telefone.replace(/\D/g, "");
-    const msg = `Olá ${responsavel || destinatario || "cliente"}!%0A%0ASegue orçamento Nº ${numOrc} da Flor de Maria Embalagens:%0A%0A${o.qty.toLocaleString("pt-BR")} un. ${o.modelo.code} (${o.modelo.dim}) ${o.papel.nome}%0APreço unitário: ${fmtSimple(o.precoVendaUnitComDesconto)}%0ATotal: ${fmtSimple(o.totalVenda)}%0A%0AValidade: ${validade} dias · Prazo: ${prazoEntrega}%0A%0AQualquer dúvida estou à disposição!`;
+    const linhasItens = itens.map((it) => {
+      const tipo = it.tipo === "papel" ? "papel" : "plástico";
+      return `• ${it.qty.toLocaleString("pt-BR")} un. ${it.modeloCode} (${it.modeloDim}) ${tipo} — ${fmtSimple(it.precoUnit)}/un · total ${fmtSimple(it.total)}`;
+    }).join("%0A");
+    const msg = `Olá ${responsavel || destinatario || "cliente"}!%0A%0ASegue orçamento Nº ${numOrc} da Flor de Maria Embalagens:%0A%0A${linhasItens}%0A%0A*TOTAL: ${fmtSimple(subtotalGeral)}*%0A%0AValidade: ${validade} dias · Prazo: ${prazoEntrega}%0A%0AQualquer dúvida estou à disposição!`;
     const url = tel
       ? `https://wa.me/55${tel}?text=${msg}`
       : `https://wa.me/?text=${msg}`;
@@ -1363,7 +1520,7 @@ function GerarOrcamentoModal({ o, config, onClose }) {
               textAlign: "center", fontSize: 16, fontWeight: 700, color: "#222",
               padding: "12px 0", borderBottom: `3px solid ${palette.accent}`, marginBottom: 14,
             }}>
-              ITENS DO PEDIDO - PAPEL
+              ITENS DO ORÇAMENTO ({itens.length} {itens.length === 1 ? "item" : "itens"})
             </div>
 
             {/* Grupo */}
@@ -1376,52 +1533,106 @@ function GerarOrcamentoModal({ o, config, onClose }) {
               </div>
             )}
 
-            {/* Tabela de itens */}
-            <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: 16, fontSize: 12 }}>
-              <thead>
-                <tr style={{ background: "#f5f5f5" }}>
-                  <th style={{ padding: 8, textAlign: "left", border: "1px solid #ddd" }}>Qtd</th>
-                  <th style={{ padding: 8, textAlign: "left", border: "1px solid #ddd" }}>Dimensão</th>
-                  <th style={{ padding: 8, textAlign: "left", border: "1px solid #ddd" }}>Papel</th>
-                  <th style={{ padding: 8, textAlign: "left", border: "1px solid #ddd" }}>Modelo</th>
-                  <th style={{ padding: 8, textAlign: "left", border: "1px solid #ddd" }}>Cor</th>
-                  <th style={{ padding: 8, textAlign: "left", border: "1px solid #ddd" }}>Alça</th>
-                  <th style={{ padding: 8, textAlign: "right", border: "1px solid #ddd" }}>Valor UN</th>
-                  <th style={{ padding: 8, textAlign: "right", border: "1px solid #ddd" }}>Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td style={{ padding: 8, border: "1px solid #ddd" }}>{o.qty}</td>
-                  <td style={{ padding: 8, border: "1px solid #ddd" }}>{o.modelo.code} - {o.modelo.dim.toUpperCase()}</td>
-                  <td style={{ padding: 8, border: "1px solid #ddd" }}>{o.papel.nome}</td>
-                  <td style={{ padding: 8, border: "1px solid #ddd" }}>SACOLA DE PAPEL COM ALÇA</td>
-                  <td style={{ padding: 8, border: "1px solid #ddd" }}>N/A</td>
-                  <td style={{ padding: 8, border: "1px solid #ddd" }}>C/Alça - {o.alca.nome}</td>
-                  <td style={{ padding: 8, border: "1px solid #ddd", textAlign: "right" }}>
-                    {o.precoVendaUnitComDesconto.toFixed(2).replace(".", ",")}
-                  </td>
-                  <td style={{ padding: 8, border: "1px solid #ddd", textAlign: "right" }}>
-                    {o.totalVenda.toFixed(2).replace(".", ",")}
-                  </td>
-                </tr>
-                <tr style={{ background: "#fafafa", fontWeight: 600 }}>
-                  <td style={{ padding: 8, border: "1px solid #ddd" }}>{o.qty}</td>
-                  <td colSpan={6} style={{ padding: 8, border: "1px solid #ddd" }}></td>
-                  <td style={{ padding: 8, border: "1px solid #ddd", textAlign: "right" }}>
-                    {o.totalVenda.toFixed(2).replace(".", ",")}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+            {/* Itens de papel */}
+            {itensPapel.length > 0 && (
+              <>
+                <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 6, color: palette.accent }}>
+                  SACOLAS DE PAPEL
+                </div>
+                <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: 16, fontSize: 12 }}>
+                  <thead>
+                    <tr style={{ background: "#f5f5f5" }}>
+                      <th style={{ padding: 6, textAlign: "left", border: "1px solid #ddd" }}>Qtd</th>
+                      <th style={{ padding: 6, textAlign: "left", border: "1px solid #ddd" }}>Modelo</th>
+                      <th style={{ padding: 6, textAlign: "left", border: "1px solid #ddd" }}>Papel</th>
+                      <th style={{ padding: 6, textAlign: "left", border: "1px solid #ddd" }}>Alça</th>
+                      <th style={{ padding: 6, textAlign: "left", border: "1px solid #ddd" }}>Cores</th>
+                      <th style={{ padding: 6, textAlign: "right", border: "1px solid #ddd" }}>UN</th>
+                      <th style={{ padding: 6, textAlign: "right", border: "1px solid #ddd" }}>Total</th>
+                      <th style={{ padding: 6, textAlign: "center", border: "1px solid #ddd", width: 30 }} className="orc-no-print"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {itensPapel.map((it) => (
+                      <tr key={it.id}>
+                        <td style={{ padding: 6, border: "1px solid #ddd" }}>{it.qty}</td>
+                        <td style={{ padding: 6, border: "1px solid #ddd" }}>{it.modeloCode} — {it.modeloDim}</td>
+                        <td style={{ padding: 6, border: "1px solid #ddd" }}>{it.papelNome}</td>
+                        <td style={{ padding: 6, border: "1px solid #ddd" }}>{it.alcaNome}</td>
+                        <td style={{ padding: 6, border: "1px solid #ddd" }}>{it.coresLogomarca || 1}</td>
+                        <td style={{ padding: 6, border: "1px solid #ddd", textAlign: "right" }}>
+                          {(it.precoUnit || 0).toFixed(2).replace(".", ",")}
+                        </td>
+                        <td style={{ padding: 6, border: "1px solid #ddd", textAlign: "right", fontWeight: 600 }}>
+                          {(it.total || 0).toFixed(2).replace(".", ",")}
+                        </td>
+                        <td style={{ padding: 6, border: "1px solid #ddd", textAlign: "center" }} className="orc-no-print">
+                          <button onClick={() => onRemoverItem(it.id)}
+                                  style={{ background: "transparent", border: "none", cursor: "pointer", color: palette.err, fontSize: 16 }}
+                                  title="Remover">×</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            )}
+
+            {/* Itens de plástico */}
+            {itensPlastico.length > 0 && (
+              <>
+                <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 6, color: palette.accent }}>
+                  SACOLAS DE PLÁSTICO
+                </div>
+                <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: 16, fontSize: 12 }}>
+                  <thead>
+                    <tr style={{ background: "#f5f5f5" }}>
+                      <th style={{ padding: 6, textAlign: "left", border: "1px solid #ddd" }}>Qtd</th>
+                      <th style={{ padding: 6, textAlign: "left", border: "1px solid #ddd" }}>Modelo</th>
+                      <th style={{ padding: 6, textAlign: "left", border: "1px solid #ddd" }}>Categoria</th>
+                      <th style={{ padding: 6, textAlign: "left", border: "1px solid #ddd" }}>Cores</th>
+                      <th style={{ padding: 6, textAlign: "left", border: "1px solid #ddd" }}>Lados</th>
+                      <th style={{ padding: 6, textAlign: "right", border: "1px solid #ddd" }}>UN</th>
+                      <th style={{ padding: 6, textAlign: "right", border: "1px solid #ddd" }}>Total</th>
+                      <th style={{ padding: 6, textAlign: "center", border: "1px solid #ddd", width: 30 }} className="orc-no-print"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {itensPlastico.map((it) => (
+                      <tr key={it.id}>
+                        <td style={{ padding: 6, border: "1px solid #ddd" }}>{it.qty}</td>
+                        <td style={{ padding: 6, border: "1px solid #ddd" }}>{it.modeloCode} — {it.modeloDim}</td>
+                        <td style={{ padding: 6, border: "1px solid #ddd" }}>{it.categoriaNome}</td>
+                        <td style={{ padding: 6, border: "1px solid #ddd" }}>{it.cores}</td>
+                        <td style={{ padding: 6, border: "1px solid #ddd" }}>{it.lados}</td>
+                        <td style={{ padding: 6, border: "1px solid #ddd", textAlign: "right" }}>
+                          {(it.precoUnit || 0).toFixed(2).replace(".", ",")}
+                        </td>
+                        <td style={{ padding: 6, border: "1px solid #ddd", textAlign: "right", fontWeight: 600 }}>
+                          {(it.total || 0).toFixed(2).replace(".", ",")}
+                        </td>
+                        <td style={{ padding: 6, border: "1px solid #ddd", textAlign: "center" }} className="orc-no-print">
+                          <button onClick={() => onRemoverItem(it.id)}
+                                  style={{ background: "transparent", border: "none", cursor: "pointer", color: palette.err, fontSize: 16 }}
+                                  title="Remover">×</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            )}
 
             {/* Totais */}
             <div style={{ textAlign: "right", marginBottom: 20 }}>
               <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>
-                SUBTOTAL: R$ {o.totalVenda.toFixed(2).replace(".", ",")}
+                SUBTOTAL: R$ {subFmt}
               </div>
               <div style={{ fontSize: 18, fontWeight: 700, color: palette.accent }}>
-                VALOR LÍQUIDO: R$ {o.totalVenda.toFixed(2).replace(".", ",")}
+                VALOR LÍQUIDO: R$ {subFmt}
+              </div>
+              <div style={{ fontSize: 11, color: "#666", marginTop: 4 }}>
+                {unidadesGeral.toLocaleString("pt-BR")} unidades · {itens.length} {itens.length === 1 ? "item" : "itens"}
               </div>
             </div>
 
@@ -1733,7 +1944,7 @@ function SacolaSVG({ dims, size = 110, escalaRef = null }) {
         );
       })()}
 
-      {/* PROFUNDIDADE (diagonal à direita) */}
+      {/* PROFUNDIDADE (diagonal à direita, texto embaixo da sacola) */}
       {(() => {
         // Linha paralela à lateral, deslocada pra fora
         const dx = 5;
@@ -1742,6 +1953,9 @@ function SacolaSVG({ dims, size = 110, escalaRef = null }) {
         const y1 = fy + A + dy;
         const x2 = fx + L + P + dx;
         const y2 = fy + A - P + dy;
+        // Posição do texto: embaixo-direita da sacola, separado da seta
+        const textX = fx + L + P + 2;
+        const textY = fy + A + 9;
         return (
           <g>
             <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={corCota} strokeWidth="0.6" />
@@ -1751,8 +1965,12 @@ function SacolaSVG({ dims, size = 110, escalaRef = null }) {
             {/* Tracinhos de ancoragem */}
             <line x1={fx + L} y1={fy + A} x2={x1 - 1} y2={y1 + 1} stroke={corCota} strokeWidth="0.3" opacity="0.5" />
             <line x1={fx + L + P} y1={fy + A - P} x2={x2 - 1} y2={y2 + 1} stroke={corCota} strokeWidth="0.3" opacity="0.5" />
-            {/* Texto na diagonal */}
-            <text x={(x1+x2)/2 + 3} y={(y1+y2)/2 - 1} fontSize={fontSize - 0.5} fill={corCota}
+            {/* Linha de chamada do valor até o texto */}
+            <line x1={x1 + 0.5} y1={y1 + 0.5} x2={textX - 1} y2={textY - 2} stroke={corCota} strokeWidth="0.3" opacity="0.6" />
+            {/* Fundo branco pro texto não se misturar */}
+            <rect x={textX - 1} y={textY - 5} width={fmtDim(prof).length * 3 + 4} height="7" fill="#fff" />
+            {/* Texto da profundidade */}
+            <text x={textX} y={textY} fontSize={fontSize} fill={corCota}
                   fontFamily="Arial, sans-serif" fontWeight="600">
               {fmtDim(prof)}
             </text>
@@ -1956,7 +2174,7 @@ function calcOrcamentoPlastico(input, config) {
   };
 }
 
-function PlasticCalculator({ config, admin }) {
+function PlasticCalculator({ config, admin, onAdicionarItem, itensNoCarrinho }) {
   const [categoriaId, setCategoriaId] = useState(config.plasticCategorias[0].id);
   const cat = config.plasticCategorias.find((c) => c.id === categoriaId);
   const [modelCode, setModelCode] = useState(cat.modelos[0]?.code || "");
@@ -2087,17 +2305,36 @@ function PlasticCalculator({ config, admin }) {
       <section className="app-card" style={{ ...styles.card, ...styles.resultCard }}>
         {orcamento.erro
           ? <p style={styles.error}>{orcamento.erro}</p>
-          : <ResultadoPlastico o={orcamento} config={config} admin={admin} />
+          : <ResultadoPlastico o={orcamento} config={config} admin={admin} onAdicionarItem={onAdicionarItem} />
         }
       </section>
     </div>
   );
 }
 
-function ResultadoPlastico({ o, config, admin }) {
+function ResultadoPlastico({ o, config, admin, onAdicionarItem }) {
   // A 1ª cor já está inclusa no preço base — só as extras entram na conta.
   const coresExtras = Math.max(0, (o.cores || 0) - 1);
   const totalPintura = coresExtras * o.lados;
+  const [adicionado, setAdicionado] = useState(false);
+
+  const handleAdicionar = () => {
+    const item = {
+      tipo: "plastico",
+      categoriaNome: o.cat.nome,
+      modeloCode: o.modelo.code,
+      modeloDim: o.modelo.dim,
+      cores: o.cores,
+      lados: o.lados,
+      qty: o.qty,
+      precoUnit: o.precoUnitarioFinal,
+      total: o.totalPedido,
+    };
+    onAdicionarItem(item);
+    setAdicionado(true);
+    setTimeout(() => setAdicionado(false), 2000);
+  };
+
   return (
     <>
       <h2 style={styles.cardTitle}>Resultado</h2>
@@ -2144,6 +2381,27 @@ function ResultadoPlastico({ o, config, admin }) {
           Total do pedido: <strong>{fmtSimple(o.totalPedido)}</strong>
         </div>
       </div>
+
+      <button
+        style={{
+          marginTop: 14,
+          width: "100%",
+          padding: "14px 20px",
+          background: adicionado ? palette.good : palette.accent,
+          color: "#fff",
+          border: "none",
+          borderRadius: 10,
+          fontSize: 15,
+          fontWeight: 700,
+          cursor: "pointer",
+          letterSpacing: 0.3,
+          transition: "background 0.2s",
+        }}
+        onClick={handleAdicionar}
+        disabled={adicionado}
+      >
+        {adicionado ? "✓ Item adicionado ao orçamento" : "➕ Adicionar ao orçamento"}
+      </button>
     </>
   );
 }
@@ -3317,6 +3575,7 @@ const styles = {
     color: palette.ink,
     minHeight: "100vh",
     padding: 0,
+    paddingBottom: 100, // espaço pra barra fixa do carrinho
     backgroundImage: "radial-gradient(circle at 20% 30%, rgba(139, 17, 28, 0.04) 0%, transparent 50%), radial-gradient(circle at 80% 100%, rgba(90, 10, 17, 0.03) 0%, transparent 50%)",
   },
   header: {
