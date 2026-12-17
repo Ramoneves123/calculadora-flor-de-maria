@@ -9,35 +9,39 @@ import React, { useState, useEffect, useMemo } from "react";
 // (embutido no número do código: SP 3007 = 3 sacolas, SP 4003 = 4, SM 1008 = 1),
 // e se usa folha 64x88 (aproveitamento) em vez da 66x96 (padrão).
 const MODELOS_BASE = [
-  // [code, dim, sacolasPorFolha, usaFolha64]
-  ["SP 9001",         "09x13x04",     9,   false],
-  ["SP 8000",         "10x14x05",     8,   false],
-  ["SP 7002",         "12x12x05",     7,   false],
-  ["SP 5000",         "11x19x05",     5,   false],
-  ["SP 4003",         "13x18x06",     4,   false],
-  ["SP 4004",         "18x17x08",     4,   false],
-  ["SP 4005",         "24x16x6,5",    4,   false],
-  ["SP 3006",         "18x25x07",     3,   false],
-  ["SP 3007",         "22x24x8,5",    3,   false],
-  ["SAT 03",          "24,5x22x07",   3,   false],
-  ["SP 2000",         "18x25x14",     2,   false],
-  ["SM 2009",         "33x23x11",     2,   false],
-  ["SM 2009 PLUS",    "35,5x23x11",   2,   false],
-  ["SAT 01",          "20x31x11",     2,   false],
-  ["SAT 02",          "22x37x12,5",   1,   true],
-  ["SM 1008",         "25x32x12",     1,   true],
-  ["SM 1008 PLUS",    "26x36x14",     1,   true],
-  ["SM 1008 B",       "25x32x12",     1,   true],
-  ["SM 1008 B PLUS",  "27,5x36x13,2", 1,   true],
-  ["SM 1008 B PLUS 2","27,5x36x13,3", 1,   true],
-  ["SAT 04",          "30,5x26,5x22", 1,   true],
-  ["SM 1010",         "35x30x11",     1,   true],
-  ["SG 1011",         "29x40x14",     1,   false],
-  ["VINHO 01",        "15x40x11",     1,   true],
-  ["VINHO 02",        "21x40x11",     1,   true],
-  ["SG 15013",        "41,5x36x12",   1,   false],
-  ["SAT 05",          "32x42x17",     0.5, true],
-  ["SAT 06",          "45x40,5x13",   0.5, true],
+  // [code, dim, sacolasPorFolha, usaFolha64, markupProprio, tiragemMinChapa]
+  // markupProprio: null = usa markup padrão (3x). Número = substitui o padrão.
+  // tiragemMinChapa: null = chapa dilui pela tiragem real.
+  //                  Número = chapa nunca dilui abaixo dessa quantidade
+  //                  (ex: 500 significa que se qty=1000, calc usa 500).
+  ["SP 9001",         "09x13x04",     9,   false, null, 500],
+  ["SP 8000",         "10x14x05",     8,   false, null, 500],
+  ["SP 7002",         "12x12x05",     7,   false, null, 500],
+  ["SP 5000",         "11x19x05",     5,   false, null, 500],
+  ["SP 4003",         "13x18x06",     4,   false, null, null],
+  ["SP 4004",         "18x17x08",     4,   false, null, null],
+  ["SP 4005",         "24x16x6,5",    4,   false, null, null],
+  ["SP 3006",         "18x25x07",     3,   false, null, null],
+  ["SP 3007",         "22x24x8,5",    3,   false, null, null],
+  ["SAT 03",          "24,5x22x07",   3,   false, null, null],
+  ["SP 2000",         "18x25x14",     2,   false, null, null],
+  ["SM 2009",         "33x23x11",     2,   false, null, null],
+  ["SM 2009 PLUS",    "35,5x23x11",   2,   false, null, null],
+  ["SAT 01",          "20x31x11",     2,   false, null, null],
+  ["SAT 02",          "22x37x12,5",   1,   true,  null, null],
+  ["SM 1008",         "25x32x12",     1,   true,  null, null],
+  ["SM 1008 PLUS",    "26x36x14",     1,   true,  null, null],
+  ["SM 1008 B",       "25x32x12",     1,   true,  null, null],
+  ["SM 1008 B PLUS",  "27,5x36x13,2", 1,   true,  null, null],
+  ["SM 1008 B PLUS 2","27,5x36x13,3", 1,   true,  null, null],
+  ["SAT 04",          "30,5x26,5x22", 1,   true,  null, null],
+  ["SM 1010",         "35x30x11",     1,   true,  null, null],
+  ["SG 1011",         "29x40x14",     1,   false, null, null],
+  ["VINHO 01",        "15x40x11",     1,   true,  null, null],
+  ["VINHO 02",        "21x40x11",     1,   true,  null, null],
+  ["SG 15013",        "41,5x36x12",   1,   false, null, null],
+  ["SAT 05",          "32x42x17",     0.5, true,  2.4,  null],
+  ["SAT 06",          "45x40,5x13",   0.5, true,  2.4,  null],
 ];
 
 // Logo da empresa (pétalas brancas extraídas, fundo transparente)
@@ -290,7 +294,13 @@ const PLASTIC_CATEGORIAS_BASE = [
 
 // Configuração padrão
 const CONFIG_PADRAO = {
-  modelos: MODELOS_BASE.map(([code, dim, sf, u64]) => ({ code, dim, sacolasPorFolha: sf, usaFolha64: u64 })),
+  modelos: MODELOS_BASE.map(([code, dim, sf, u64, mkp, tMin]) => ({
+    code, dim,
+    sacolasPorFolha: sf,
+    usaFolha64: u64,
+    markupProprio: mkp,     // null = usa o markup padrão; número = substitui
+    tiragemMinChapa: tMin,  // null = chapa dilui pela tiragem real; número = tiragem mínima para amortização
+  })),
   papeis: PAPEIS_BASE.map(([id, nome, f66, f64]) => ({ id, nome, folha66: f66, folha64: f64, preco: f66 })),
   alcas: ALCAS_BASE.map(([id, nome, custo, precoMilheiro]) => ({ id, nome, custo, precoMilheiro })),
   laminacao: { ...LAMINACAO_BASE },
@@ -322,7 +332,7 @@ const CONFIG_PADRAO = {
 // PERSISTÊNCIA
 // =====================================================================
 
-const STORAGE_KEY = "calc_sacolas_papel_v16";
+const STORAGE_KEY = "calc_sacolas_papel_v18";
 
 async function loadConfig() {
   try {
@@ -468,9 +478,17 @@ function calcOrcamento(input, config) {
   const custoCola = config.colaPorSacola;
 
   // 3) Chapas offset (1 inclusa + extras conforme nº de cores da logomarca)
+  //    Se o modelo tem "tiragemMinChapa" definida, a chapa nunca continua
+  //    diluindo após esse valor (ex: SP 9001 com tiragemMinChapa=500 sempre
+  //    amortiza em NO MÁXIMO 500, mesmo em pedidos de 1.000, 5.000 etc.)
+  //    Isso garante que o preço não caia demais em modelos pequenos.
+  //    Em pedidos menores que o mínimo (ex: 300un), usa a qty real (chapa mais cara).
   const numChapas = Math.max(1, coresLogomarca || 1);
   const chapasExtras = numChapas - 1;
-  const custoChapa = (numChapas * config.custoChapaUnitario) / qty;
+  const qtyParaChapa = modelo.tiragemMinChapa
+    ? Math.min(qty, modelo.tiragemMinChapa)
+    : qty;
+  const custoChapa = (numChapas * config.custoChapaUnitario) / qtyParaChapa;
 
   // 4) Alça (custo embutindo ilhós no caso padrão)
   const custoAlca = custoAlcaPorSacola(alca);
@@ -508,9 +526,14 @@ function calcOrcamento(input, config) {
   // ── Fórmula oficial da Flor de Maria ────────────────────────────────
   // Papel + Impressão + Cola + Chapa (offset) → multiplicam × markup
   // Alça, laminação, verniz e hot stamping → já vêm com margem, somam direto
+  //
+  // Se o modelo tem markupProprio definido (ex: SAT 05 e SAT 06 com 2,4x),
+  // ele substitui o markup padrão — útil para sacolas gigantes onde o preço
+  // com markup 3x ficaria alto demais.
   // ────────────────────────────────────────────────────────────────────
   const custoInsumosProducao = custoPapelImpressao + custoCola + custoChapa;
-  const precoInsumosProducao = custoInsumosProducao * markup;
+  const markupEfetivo = modelo.markupProprio != null ? modelo.markupProprio : markup;
+  const precoInsumosProducao = custoInsumosProducao * markupEfetivo;
   const somaExtras = custoAlca + custoIlhos + custoLaminacao + custoVerniz +
                      hotChapaPorSacola + hotFilmePorSacola;
 
@@ -538,6 +561,8 @@ function calcOrcamento(input, config) {
       custoInsumosProducao,
       precoInsumosProducao,
       somaExtras,
+      markupEfetivo,
+      qtyParaChapa,
     },
     extras: { chapaInfo, filmeInfo, laminacaoIndisponivel, numChapas, chapasExtras, consumoPapelSacola, impressaoSacola, hotChapaCustoBase, hotFilmeCustoBase, hotMarkup },
     custoUnitarioTotal,
@@ -604,7 +629,11 @@ function App() {
             <img src={LOGO_DATA_URL} alt="Flor de Maria" style={styles.logo} />
             <div>
               <h1 style={styles.title}>Calculadora de Sacolas</h1>
-              <p style={styles.subtitle}>Papel e plástico · custos, markup e preço final</p>
+              <p style={styles.subtitle}>
+                {admin
+                  ? "Papel e plástico · custos, markup e preço final"
+                  : "Papel e plástico · consulta de preços"}
+              </p>
             </div>
           </div>
           <nav style={styles.nav}>
@@ -618,10 +647,17 @@ function App() {
               onClick={() => setTab("plastic")}>
               Sacola de plástico
             </button>
+            {admin && (
+              <button
+                style={{ ...styles.navBtn, ...(tab === "cotacao" ? styles.navBtnActive : {}) }}
+                onClick={() => setTab("cotacao")}>
+                Cotação
+              </button>
+            )}
             <button
-              style={{ ...styles.navBtn, ...(tab === "cotacao" ? styles.navBtnActive : {}) }}
-              onClick={() => setTab("cotacao")}>
-              Cotação
+              style={{ ...styles.navBtn, ...(tab === "buscar" ? styles.navBtnActive : {}) }}
+              onClick={() => setTab("buscar")}>
+              Buscar modelo
             </button>
             {admin && (
               <button
@@ -635,16 +671,17 @@ function App() {
       </header>
 
       <main style={styles.main}>
-        {tab === "calc" && <Calculator config={config} />}
-        {tab === "plastic" && <PlasticCalculator config={config} />}
-        {tab === "cotacao" && <QuotationHub config={config} onUpdate={updateConfig} />}
+        {tab === "calc" && <Calculator config={config} admin={admin} />}
+        {tab === "plastic" && <PlasticCalculator config={config} admin={admin} />}
+        {admin && tab === "cotacao" && <QuotationHub config={config} onUpdate={updateConfig} />}
+        {tab === "buscar" && <ModeloFinder config={config} onSelect={(code) => setTab("calc")} />}
         {admin && tab === "config" && <Settings config={config} onUpdate={updateConfig} onReset={resetConfig} />}
       </main>
 
       <footer style={styles.footer}>
         {admin
           ? "Modo administrador · As configurações ficam salvas neste navegador."
-          : "Para consultar preço, escolha o modelo, quantidade e acabamentos. Descontos podem ser negociados diretamente com o vendedor."
+          : "Flor de Maria Embalagens · Os preços exibidos são finais, sem desconto. Negociações devem ser alinhadas com a administração."
         }
       </footer>
     </div>
@@ -653,7 +690,7 @@ function App() {
 
 // ---------- Calculadora principal ----------
 
-function Calculator({ config }) {
+function Calculator({ config, admin }) {
   const [modelCode, setModelCode]   = useState(config.modelos[4].code); // SP 4003 default
   const [paperId, setPaperId]       = useState(config.papeis[2].id);    // OFFSET 180 default
   const [qty, setQty]               = useState("1000");
@@ -756,33 +793,37 @@ function Calculator({ config }) {
           </div>
         )}
 
-        <h3 style={styles.sectionTitle}>Margem e desconto</h3>
+        {admin && (
+          <>
+            <h3 style={styles.sectionTitle}>Margem e desconto</h3>
 
-        <Field label={`Markup (multiplicador): ${markup.toFixed(2)}×`}>
-          <input type="range" min="1" max="5" step="0.1"
-                 value={markup} onChange={(e) => setMarkup(Number(e.target.value))}
-                 style={styles.slider} />
-        </Field>
+            <Field label={`Markup (multiplicador): ${markup.toFixed(2)}×`}>
+              <input type="range" min="1" max="5" step="0.1"
+                     value={markup} onChange={(e) => setMarkup(Number(e.target.value))}
+                     style={styles.slider} />
+            </Field>
 
-        <Field label={`Desconto: ${(desconto * 100).toFixed(0)}%`}>
-          <input type="range" min="0" max="0.5" step="0.01"
-                 value={desconto} onChange={(e) => setDesconto(Number(e.target.value))}
-                 style={styles.slider} />
-        </Field>
+            <Field label={`Desconto: ${(desconto * 100).toFixed(0)}%`}>
+              <input type="range" min="0" max="0.5" step="0.01"
+                     value={desconto} onChange={(e) => setDesconto(Number(e.target.value))}
+                     style={styles.slider} />
+            </Field>
+          </>
+        )}
       </section>
 
       {/* COLUNA DIREITA: RESULTADO */}
       <section style={{ ...styles.card, ...styles.resultCard }}>
         {orcamento.erro
           ? <p style={styles.error}>{orcamento.erro}</p>
-          : <Resultado o={orcamento} config={config} />
+          : <Resultado o={orcamento} config={config} admin={admin} />
         }
       </section>
     </div>
   );
 }
 
-function Resultado({ o, config }) {
+function Resultado({ o, config, admin }) {
   const c = o.componentes;
 
   // Insumos de produção (multiplicam por markup): papel+imp, cola, chapa
@@ -791,26 +832,31 @@ function Resultado({ o, config }) {
      `(folha ${fmt(o.extras.consumoPapelSacola * (o.modelo.sacolasPorFolha || 1))} + imp ${fmt(config.impressaoPorFolha)}) ÷ ${o.modelo.sacolasPorFolha || 1} sacola${(o.modelo.sacolasPorFolha || 1) === 1 ? "" : "s"}/folha${o.modelo.usaFolha64 ? " (folha 64)" : ""}`],
     ["Cola hotmelt", c.cola, "fixo por sacola"],
     ["Chapas offset", c.chapaAmortizada,
-     `${o.extras.numChapas} chapa${o.extras.numChapas > 1 ? "s" : ""} (1 inclusa${o.extras.chapasExtras > 0 ? ` + ${o.extras.chapasExtras} extra${o.extras.chapasExtras > 1 ? "s" : ""}` : ""}) × ${fmtSimple(config.custoChapaUnitario)} ÷ ${o.qty} un.`],
+     `${o.extras.numChapas} chapa${o.extras.numChapas > 1 ? "s" : ""} (1 inclusa${o.extras.chapasExtras > 0 ? ` + ${o.extras.chapasExtras} extra${o.extras.chapasExtras > 1 ? "s" : ""}` : ""}) × ${fmtSimple(config.custoChapaUnitario)} ÷ ${(o.calculo.qtyParaChapa || o.qty).toLocaleString("pt-BR")} un.${o.modelo.tiragemMinChapa && o.qty > o.modelo.tiragemMinChapa ? ` (travada em ${o.modelo.tiragemMinChapa.toLocaleString("pt-BR")}un do ${o.modelo.code})` : ""}`],
   ];
 
   // Extras (já com margem, somam direto): alça, ilhós, laminação, verniz, hot stamping
+  // Detalhes técnicos mostrados só para admin (vendedor não vê custos internos)
   const extras = [
     ["Alça (" + o.alca.nome + ")", c.alca,
-     o.alca.precoMilheiro != null && o.alca.precoMilheiro > 0
+     admin && o.alca.precoMilheiro != null && o.alca.precoMilheiro > 0
        ? `${ALCAS_POR_SACOLA} × ${fmtSimple(o.alca.precoMilheiro / 1000)} (milheiro a ${fmtSimple(o.alca.precoMilheiro)})`
-       : "ilhós embutido"],
+       : (admin ? "ilhós embutido" : "")],
   ];
-  if (c.ilhos > 0) extras.push(["Ilhós separado", c.ilhos, `${config.ilhosPorSacola} × ${fmt(config.ilhosPorUnidade)}`]);
-  if (c.laminacao > 0) extras.push(["Laminação", c.laminacao, "fosca/brilhosa"]);
+  if (c.ilhos > 0) extras.push(["Ilhós separado", c.ilhos, admin ? `${config.ilhosPorSacola} × ${fmt(config.ilhosPorUnidade)}` : ""]);
+  if (c.laminacao > 0) extras.push(["Laminação", c.laminacao, admin ? "fosca/brilhosa" : ""]);
   if (c.verniz > 0) extras.push(["Verniz", c.verniz, ""]);
   if (c.hotChapa > 0) extras.push([
     "Hot stamping — chapa", c.hotChapa,
-    `chapa ${o.extras.chapaInfo.area} cm² (${fmtSimple(o.extras.chapaInfo.custoBase)} + frete ${fmtSimple(o.extras.chapaInfo.frete)}) ÷ ${o.qty} un. = ${fmtSimple(o.extras.hotChapaCustoBase)} × markup ${o.extras.hotMarkup}x`,
+    admin
+      ? `chapa ${o.extras.chapaInfo.area} cm² (${fmtSimple(o.extras.chapaInfo.custoBase)} + frete ${fmtSimple(o.extras.chapaInfo.frete)}) ÷ ${o.qty} un. = ${fmtSimple(o.extras.hotChapaCustoBase)} × markup ${o.extras.hotMarkup}x`
+      : "diluído na tiragem",
   ]);
   if (c.hotFilme > 0) extras.push([
     "Hot stamping — filme", c.hotFilme,
-    `${(o.extras.filmeInfo?.areaFilmeSacola || 0).toFixed(0)} cm² de filme/sacola (bobina ${(config.hotFilme.largura_mm/10).toFixed(0)}cm × 2 batidas) + ${(config.hotFilme.margem_sobra * 100).toFixed(0)}% sobra = ${fmtSimple(o.extras.hotFilmeCustoBase)} × markup ${o.extras.hotMarkup}x`,
+    admin
+      ? `${(o.extras.filmeInfo?.areaFilmeSacola || 0).toFixed(0)} cm² de filme/sacola (bobina ${(config.hotFilme.largura_mm/10).toFixed(0)}cm × 2 batidas) + ${(config.hotFilme.margem_sobra * 100).toFixed(0)}% sobra = ${fmtSimple(o.extras.hotFilmeCustoBase)} × markup ${o.extras.hotMarkup}x`
+      : "por sacola",
   ]);
 
   return (
@@ -820,36 +866,47 @@ function Resultado({ o, config }) {
         {o.modelo.code} · {o.modelo.dim} · {o.papel.nome} · {o.qty.toLocaleString("pt-BR")} un.
       </p>
 
-      <h3 style={styles.sectionTitle}>Insumos de produção (× {o.markup.toFixed(2)})</h3>
-      <table style={styles.table}>
-        <tbody>
-          {insumosProducao.map(([lbl, val, det], i) => (
-            <tr key={i}>
-              <td style={styles.tdLabel}>
-                {lbl}
-                {det && <div style={styles.tdHint}>{det}</div>}
-              </td>
-              <td style={styles.tdVal}>{fmt(val)}</td>
-            </tr>
-          ))}
-          <tr>
-            <td style={styles.tdLabel}>
-              <strong>Subtotal insumos</strong>
-              <div style={styles.tdHint}>papel + impressão + cola + chapa</div>
-            </td>
-            <td style={styles.tdVal}><strong>{fmt(o.calculo.custoInsumosProducao)}</strong></td>
-          </tr>
-          <tr style={styles.trTotal}>
-            <td style={styles.tdLabel}>
-              <strong>× markup ({o.markup.toFixed(2)}×)</strong>
-              <div style={styles.tdHint}>com margem embutida</div>
-            </td>
-            <td style={styles.tdVal}><strong>{fmt(o.calculo.precoInsumosProducao)}</strong></td>
-          </tr>
-        </tbody>
-      </table>
+      {/* SEÇÃO INSUMOS (só admin) — vendedor não precisa saber o custo de papel/cola/chapa */}
+      {admin && (
+        <>
+          <h3 style={styles.sectionTitle}>Insumos de produção (× {(o.calculo.markupEfetivo || o.markup).toFixed(2)})</h3>
+          <table style={styles.table}>
+            <tbody>
+              {insumosProducao.map(([lbl, val, det], i) => (
+                <tr key={i}>
+                  <td style={styles.tdLabel}>
+                    {lbl}
+                    {det && <div style={styles.tdHint}>{det}</div>}
+                  </td>
+                  <td style={styles.tdVal}>{fmt(val)}</td>
+                </tr>
+              ))}
+              <tr>
+                <td style={styles.tdLabel}>
+                  <strong>Subtotal insumos</strong>
+                  <div style={styles.tdHint}>papel + impressão + cola + chapa</div>
+                </td>
+                <td style={styles.tdVal}><strong>{fmt(o.calculo.custoInsumosProducao)}</strong></td>
+              </tr>
+              <tr style={styles.trTotal}>
+                <td style={styles.tdLabel}>
+                  <strong>× markup ({(o.calculo.markupEfetivo || o.markup).toFixed(2)}×)</strong>
+                  <div style={styles.tdHint}>
+                    {o.modelo.markupProprio != null
+                      ? `markup próprio do ${o.modelo.code} (padrão da calculadora é ${o.markup.toFixed(2)}×)`
+                      : "com margem embutida"}
+                  </div>
+                </td>
+                <td style={styles.tdVal}><strong>{fmt(o.calculo.precoInsumosProducao)}</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </>
+      )}
 
-      <h3 style={styles.sectionTitle}>Extras (já com margem — somam direto)</h3>
+      <h3 style={styles.sectionTitle}>
+        {admin ? "Extras (já com margem — somam direto)" : "Acabamentos inclusos"}
+      </h3>
       <table style={styles.table}>
         <tbody>
           {extras.map(([lbl, val, det], i) => (
@@ -861,14 +918,16 @@ function Resultado({ o, config }) {
               <td style={styles.tdVal}>{fmt(val)}</td>
             </tr>
           ))}
-          <tr style={styles.trTotal}>
-            <td style={styles.tdLabel}><strong>Subtotal extras</strong></td>
-            <td style={styles.tdVal}><strong>{fmt(o.calculo.somaExtras)}</strong></td>
-          </tr>
+          {admin && (
+            <tr style={styles.trTotal}>
+              <td style={styles.tdLabel}><strong>Subtotal extras</strong></td>
+              <td style={styles.tdVal}><strong>{fmt(o.calculo.somaExtras)}</strong></td>
+            </tr>
+          )}
         </tbody>
       </table>
 
-      {o.desconto > 0 && (
+      {admin && o.desconto > 0 && (
         <>
           <h3 style={styles.sectionTitle}>Desconto</h3>
           <table style={styles.table}>
@@ -892,9 +951,11 @@ function Resultado({ o, config }) {
         <div style={styles.priceTotal}>
           Total do pedido: <strong>{fmtSimple(o.totalVenda)}</strong>
         </div>
-        <div style={styles.priceProfit}>
-          Lucro estimado: {fmtSimple(o.totalLucro)} ({((o.totalLucro / o.totalVenda) * 100).toFixed(1)}% do faturamento)
-        </div>
+        {admin && (
+          <div style={styles.priceProfit}>
+            Lucro estimado: {fmtSimple(o.totalLucro)} ({((o.totalLucro / o.totalVenda) * 100).toFixed(1)}% do faturamento)
+          </div>
+        )}
       </div>
 
       <p style={styles.disclaimer}>
@@ -913,6 +974,161 @@ function getFaixaPlasticoIdx(qty, faixas) {
     if (qty >= faixas[i].min && qty <= faixas[i].max) return i;
   }
   return -1;
+}
+
+// ---------- Buscador de modelo aproximado ----------
+// Parseia "22x24x8,5" ou "22x24X8.5" em [22, 24, 8.5]
+function parseDim(str) {
+  if (!str) return null;
+  const parts = String(str).toLowerCase().replace(/,/g, ".").split("x").map(s => Number(s.trim()));
+  if (parts.length < 3 || parts.some(n => isNaN(n))) return null;
+  return parts; // [L, A, P]
+}
+
+// Calcula distância entre dimensões do cliente e modelo (soma de diferenças absolutas).
+// Quanto menor, mais parecido. Também devolve os desvios por dimensão.
+function distModelo(dimsCliente, dimsModelo) {
+  if (!dimsCliente || !dimsModelo) return { dist: Infinity, dL: 0, dA: 0, dP: 0 };
+  const [cL, cA, cP] = dimsCliente;
+  const [mL, mA, mP] = dimsModelo;
+  const dL = mL - cL;
+  const dA = mA - cA;
+  const dP = mP - cP;
+  const dist = Math.abs(dL) + Math.abs(dA) + Math.abs(dP);
+  return { dist, dL, dA, dP };
+}
+
+function ModeloFinder({ config, onSelect }) {
+  const [larg, setLarg] = useState("");
+  const [alt, setAlt]   = useState("");
+  const [prof, setProf] = useState("");
+
+  const dimsCliente = [Number(larg), Number(alt), Number(prof)];
+  const temBusca = larg !== "" && alt !== "" && prof !== "" &&
+                   !dimsCliente.some(n => isNaN(n) || n <= 0);
+
+  // Busca os modelos ordenados por proximidade
+  const resultados = useMemo(() => {
+    if (!temBusca) return [];
+    return config.modelos
+      .map((m) => {
+        const dims = parseDim(m.dim);
+        if (!dims) return null;
+        const d = distModelo(dimsCliente, dims);
+        return { modelo: m, dims, ...d };
+      })
+      .filter(Boolean)
+      .sort((a, b) => a.dist - b.dist)
+      .slice(0, 5);
+  }, [larg, alt, prof, config.modelos]);
+
+  // Pra cada resultado, calcula o preço de referência: Offset 180g, 1000un, cordão atacado
+  const precoReferencia = (modelCode) => {
+    const orc = calcOrcamento({
+      modelCode,
+      paperId: "offset_180",
+      qty: 1000,
+      alcaId: "cordao",
+      coresLogomarca: 1,
+      usaLaminacao: false,
+      usaVerniz: false,
+      usaIlhos: false,
+      usaHotStamp: false,
+      hotLarg: 0, hotAlt: 0,
+      markup: config.markupPadrao,
+      desconto: 0,
+    }, config);
+    return orc?.precoVendaUnit || 0;
+  };
+
+  return (
+    <div style={styles.card}>
+      <h2 style={styles.cardTitle}>Buscar modelo aproximado</h2>
+      <p style={styles.subtle}>
+        Digite as dimensões da sacola do cliente (ou da concorrência) e o sistema
+        mostra os 5 modelos da Flor de Maria mais próximos — com preço de referência
+        em Offset 180g, 1.000un, alça cordão (atacado).
+      </p>
+
+      <div style={{ ...styles.row2, marginTop: 16 }}>
+        <Field label="Largura (cm)" small>
+          <input type="number" min="0" step="0.5" style={styles.input}
+                 value={larg} onChange={(e) => setLarg(e.target.value)}
+                 placeholder="ex: 22" />
+        </Field>
+        <Field label="Altura (cm)" small>
+          <input type="number" min="0" step="0.5" style={styles.input}
+                 value={alt} onChange={(e) => setAlt(e.target.value)}
+                 placeholder="ex: 24" />
+        </Field>
+        <Field label="Profundidade (cm)" small>
+          <input type="number" min="0" step="0.5" style={styles.input}
+                 value={prof} onChange={(e) => setProf(e.target.value)}
+                 placeholder="ex: 8.5" />
+        </Field>
+      </div>
+
+      {!temBusca && (
+        <p style={{ ...styles.helpText, marginTop: 20 }}>
+          Preencha os 3 campos acima para ver os modelos mais parecidos.
+        </p>
+      )}
+
+      {temBusca && resultados.length > 0 && (
+        <>
+          <h3 style={{ ...styles.sectionTitle, marginTop: 24 }}>
+            5 modelos mais próximos de {larg}×{alt}×{prof} cm
+          </h3>
+          <table style={styles.table}>
+            <thead>
+              <tr>
+                <th style={{ textAlign: "left", padding: "8px", fontSize: 13, color: palette.inkSoft }}>#</th>
+                <th style={{ textAlign: "left", padding: "8px", fontSize: 13, color: palette.inkSoft }}>Modelo</th>
+                <th style={{ textAlign: "left", padding: "8px", fontSize: 13, color: palette.inkSoft }}>Dimensões</th>
+                <th style={{ textAlign: "left", padding: "8px", fontSize: 13, color: palette.inkSoft }}>Diferença</th>
+                <th style={{ textAlign: "right", padding: "8px", fontSize: 13, color: palette.inkSoft }}>Preço ref.</th>
+              </tr>
+            </thead>
+            <tbody>
+              {resultados.map((r, i) => {
+                const preco = precoReferencia(r.modelo.code);
+                const sinal = (v) => v > 0 ? `+${v.toFixed(1)}` : v.toFixed(1);
+                const exato = r.dist < 0.1;
+                return (
+                  <tr key={r.modelo.code} style={{
+                    borderBottom: `1px solid ${palette.rule}`,
+                    background: i === 0 ? palette.accentSoft : "transparent",
+                  }}>
+                    <td style={{ padding: "10px 8px", fontWeight: 600 }}>
+                      {i === 0 && exato ? "✓" : i + 1}
+                    </td>
+                    <td style={{ padding: "10px 8px", fontWeight: 600 }}>
+                      {r.modelo.code}
+                    </td>
+                    <td style={{ padding: "10px 8px", fontSize: 14 }}>
+                      {r.modelo.dim} cm
+                    </td>
+                    <td style={{ padding: "10px 8px", fontSize: 13, color: palette.inkSoft }}>
+                      {exato
+                        ? <strong style={{ color: palette.good }}>combinação exata</strong>
+                        : `L ${sinal(r.dL)} · A ${sinal(r.dA)} · P ${sinal(r.dP)}`
+                      }
+                    </td>
+                    <td style={{ padding: "10px 8px", textAlign: "right", fontWeight: 600 }}>
+                      {preco > 0 ? fmtSimple(preco) : "—"}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <p style={{ ...styles.helpText, marginTop: 14, fontSize: 13 }}>
+            <strong>Como ler:</strong> a diferença mostra o quanto cada modelo cresce (+) ou diminui (−) em relação à sacola do cliente. Preço de referência: Offset 180g, 1.000un, alça cordão atacado — ajuste depois na aba <strong>Sacola de papel</strong> conforme o pedido real.
+          </p>
+        </>
+      )}
+    </div>
+  );
 }
 
 function calcOrcamentoPlastico(input, config) {
@@ -959,7 +1175,7 @@ function calcOrcamentoPlastico(input, config) {
   };
 }
 
-function PlasticCalculator({ config }) {
+function PlasticCalculator({ config, admin }) {
   const [categoriaId, setCategoriaId] = useState(config.plasticCategorias[0].id);
   const cat = config.plasticCategorias.find((c) => c.id === categoriaId);
   const [modelCode, setModelCode] = useState(cat.modelos[0]?.code || "");
@@ -1071,29 +1287,33 @@ function PlasticCalculator({ config }) {
           </div>
         )}
 
-        <h3 style={styles.sectionTitle}>Desconto</h3>
-        <Field label={`Desconto: ${(desconto * 100).toFixed(0)}%`}>
-          <input type="range" min="0" max="0.5" step="0.01"
-                 value={desconto} onChange={(e) => setDesconto(Number(e.target.value))}
-                 style={styles.slider} />
-          <small style={styles.hint}>
-            Os preços de tabela já são preço de venda final. Use o desconto para negociações pontuais.
-          </small>
-        </Field>
+        {admin && (
+          <>
+            <h3 style={styles.sectionTitle}>Desconto</h3>
+            <Field label={`Desconto: ${(desconto * 100).toFixed(0)}%`}>
+              <input type="range" min="0" max="0.5" step="0.01"
+                     value={desconto} onChange={(e) => setDesconto(Number(e.target.value))}
+                     style={styles.slider} />
+              <small style={styles.hint}>
+                Os preços de tabela já são preço de venda final. Use o desconto para negociações pontuais.
+              </small>
+            </Field>
+          </>
+        )}
       </section>
 
       {/* COLUNA DIREITA: RESULTADO */}
       <section style={{ ...styles.card, ...styles.resultCard }}>
         {orcamento.erro
           ? <p style={styles.error}>{orcamento.erro}</p>
-          : <ResultadoPlastico o={orcamento} config={config} />
+          : <ResultadoPlastico o={orcamento} config={config} admin={admin} />
         }
       </section>
     </div>
   );
 }
 
-function ResultadoPlastico({ o, config }) {
+function ResultadoPlastico({ o, config, admin }) {
   // A 1ª cor já está inclusa no preço base — só as extras entram na conta.
   const coresExtras = Math.max(0, (o.cores || 0) - 1);
   const totalPintura = coresExtras * o.lados;
@@ -1127,7 +1347,7 @@ function ResultadoPlastico({ o, config }) {
             <td style={styles.tdLabel}><strong>Subtotal por sacola</strong></td>
             <td style={styles.tdVal}><strong>{fmt(o.precoUnitarioBruto)}</strong></td>
           </tr>
-          {o.desconto > 0 && (
+          {admin && o.desconto > 0 && (
             <tr>
               <td style={styles.tdLabel}>Desconto de {(o.desconto * 100).toFixed(0)}%</td>
               <td style={styles.tdVal}>-{fmt(o.precoUnitarioBruto * o.desconto)}</td>
@@ -1773,7 +1993,7 @@ function Settings({ config, onUpdate, onReset }) {
     setDraft({ ...draft, modelos: novos });
   };
   const addModelo = () => {
-    setDraft({ ...draft, modelos: [...draft.modelos, { code: "Novo modelo", dim: "", sacolasPorFolha: 1, usaFolha64: false }] });
+    setDraft({ ...draft, modelos: [...draft.modelos, { code: "Novo modelo", dim: "", sacolasPorFolha: 1, usaFolha64: false, markupProprio: null, tiragemMinChapa: null }] });
   };
   const removeModelo = (idx) => {
     setDraft({ ...draft, modelos: draft.modelos.filter((_, i) => i !== idx) });
@@ -1920,8 +2140,10 @@ function Settings({ config, onUpdate, onReset }) {
         <summary style={styles.detSummary}>Modelos de sacola ({draft.modelos.length})</summary>
         <div style={styles.detBody}>
           <p style={styles.helpText}>
-            <strong>Sacolas por folha</strong>: quantas sacolas saem de uma folha (embutido no código: SP 3007 = 3, SM 1008 = 1, SAT 05 = 0.5 = precisa de 2 folhas por sacola).<br />
-            <strong>Folha 64</strong>: marque se o modelo usa a folha 64×88 (aproveitamento) em vez da padrão 66×96.
+            <strong>Sacolas/folha</strong>: quantas sacolas saem de uma folha (SP 3007 = 3, SM 1008 = 1, SAT 05 = 0.5 = precisa de 2 folhas).<br />
+            <strong>Folha 64</strong>: marque se o modelo usa a folha 64×88 (aproveitamento) em vez da padrão 66×96.<br />
+            <strong>Markup próprio</strong>: substitui o markup padrão só para esse modelo. Deixe vazio pra usar o padrão. Ex: SAT 05 e SAT 06 usam 2.4 (em vez de 3x) pra não assustar o cliente.<br />
+            <strong>Tiragem mín. chapa</strong>: trava a amortização da chapa num mínimo de unidades. Ex: SP 9001 com 500 significa que, mesmo em pedidos de 1.000, 5.000 un, a chapa é amortizada só em 500. Garante preço mínimo em modelos pequenos. Deixe vazio pra diluir normal.
           </p>
           <table style={styles.editTable}>
             <thead>
@@ -1930,6 +2152,8 @@ function Settings({ config, onUpdate, onReset }) {
                 <th>Dimensões</th>
                 <th>Sacolas/folha</th>
                 <th>Folha 64</th>
+                <th>Markup próprio</th>
+                <th>Tiragem mín. chapa</th>
                 <th></th>
               </tr>
             </thead>
@@ -1948,6 +2172,14 @@ function Settings({ config, onUpdate, onReset }) {
                            checked={!!m.usaFolha64}
                            onChange={(e) => updateModelo(i, "usaFolha64", e.target.checked)} />
                   </td>
+                  <td><input type="number" step="0.1" style={styles.input}
+                             placeholder="(padrão)"
+                             value={m.markupProprio ?? ""}
+                             onChange={(e) => updateModelo(i, "markupProprio", e.target.value === "" ? null : Number(e.target.value))} /></td>
+                  <td><input type="number" step="50" style={styles.input}
+                             placeholder="(sem trava)"
+                             value={m.tiragemMinChapa ?? ""}
+                             onChange={(e) => updateModelo(i, "tiragemMinChapa", e.target.value === "" ? null : Number(e.target.value))} /></td>
                   <td><button style={styles.btnDel} onClick={() => removeModelo(i)}>×</button></td>
                 </tr>
               ))}
