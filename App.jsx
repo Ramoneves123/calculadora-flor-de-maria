@@ -1229,26 +1229,26 @@ function GerarOrcamentoModal({ itens, config, onClose, onRemoverItem, onLimparCa
 <title>${titulo}</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: Arial, sans-serif; color: #222; font-size: 12px; padding: 20mm 18mm; background: #fff; }
+  body { font-family: Arial, sans-serif; color: #222; font-size: 12.5px; padding: 12mm 10mm; background: #fff; }
   .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; gap: 20px; }
   .logo { width: 180px; height: auto; object-fit: contain; max-height: 70px; }
   .empresa { text-align: right; font-size: 11px; line-height: 1.5; }
   .empresa-nome { font-size: 14px; font-weight: 700; margin-bottom: 2px; }
   .sep { border-top: 1px solid #ddd; margin: 0 0 14px 0; }
   .linha { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 12px; }
-  .destinatario { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; font-size: 12px; }
-  .titulo-itens { text-align: center; font-size: 16px; font-weight: 700; padding: 10px 0; border-bottom: 3px solid #8B111C; margin-bottom: 14px; }
+  .destinatario { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; font-size: 12.5px; }
+  .titulo-itens { text-align: center; font-size: 17px; font-weight: 700; padding: 10px 0; border-bottom: 3px solid #8B111C; margin-bottom: 14px; }
   .grupo { background: #f5f5f5; padding: 8px 12px; font-weight: 600; font-size: 13px; border-left: 4px solid #8B111C; margin-bottom: 8px; }
-  table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 11px; }
-  th, td { padding: 7px; border: 1px solid #ddd; text-align: left; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 12px; }
+  th, td { padding: 8px 7px; border: 1px solid #ddd; text-align: left; }
   th { background: #f5f5f5; font-weight: 600; }
   .right { text-align: right; }
   .total-row { background: #fafafa; font-weight: 600; }
   .totais { text-align: right; margin-bottom: 20px; }
-  .subtotal { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
-  .liquido { font-size: 18px; font-weight: 700; color: #8B111C; }
-  .obs-titulo { font-weight: 700; font-size: 13px; margin-bottom: 8px; }
-  .obs-lista { padding: 10px 10px 10px 28px; border: 1px solid #ddd; border-radius: 4px; font-size: 10.5px; line-height: 1.5; color: #333; }
+  .subtotal { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+  .liquido { font-size: 20px; font-weight: 700; color: #8B111C; }
+  .obs-titulo { font-weight: 700; font-size: 14px; margin-bottom: 8px; }
+  .obs-lista { padding: 12px 12px 12px 32px; border: 1px solid #ddd; border-radius: 4px; font-size: 11px; line-height: 1.55; color: #333; }
   .obs-lista li { margin-bottom: 4px; }
   .pagamento { font-weight: 700; font-size: 13px; margin: 18px 0 32px 0; }
   .assinaturas { display: flex; justify-content: space-around; margin-top: 42px; font-size: 11px; }
@@ -1257,10 +1257,10 @@ function GerarOrcamentoModal({ itens, config, onClose, onRemoverItem, onLimparCa
   .rodape { display: flex; justify-content: space-between; margin-top: 36px; padding-top: 10px; border-top: 1px solid #ddd; font-size: 10px; color: #666; }
   @page { size: A4; margin: 0; }
   @media print {
-    body { padding: 18mm 15mm; }
+    body { padding: 10mm 10mm; }
     .no-print { display: none !important; }
   }
-  .botoes-topo { position: sticky; top: 0; background: #f5f0e8; padding: 12px; margin: -20mm -18mm 18px -18mm; border-bottom: 2px solid #8B111C; text-align: center; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .botoes-topo { position: sticky; top: 0; background: #f5f0e8; padding: 12px; margin: -12mm -10mm 18px -10mm; border-bottom: 2px solid #8B111C; text-align: center; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
   .botoes-topo button { padding: 10px 18px; border: none; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; }
   .btn-print { background: #8B111C; color: #fff; }
   .btn-close { background: #ccc; color: #222; }
