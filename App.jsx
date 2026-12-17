@@ -332,7 +332,7 @@ const CONFIG_PADRAO = {
 // PERSISTÊNCIA
 // =====================================================================
 
-const STORAGE_KEY = "calc_sacolas_papel_v18";
+const STORAGE_KEY = "calc_sacolas_papel_v20";
 
 async function loadConfig() {
   try {
@@ -624,19 +624,19 @@ function App() {
     <div style={styles.app}>
       <style>{globalCSS}</style>
       <header style={styles.header}>
-        <div style={styles.headerInner}>
+        <div className="app-header-inner" style={styles.headerInner}>
           <div style={styles.headerBrand}>
-            <img src={LOGO_DATA_URL} alt="Flor de Maria" style={styles.logo} />
+            <img src={LOGO_DATA_URL} alt="Flor de Maria" className="app-logo" style={styles.logo} />
             <div>
-              <h1 style={styles.title}>Calculadora de Sacolas</h1>
-              <p style={styles.subtitle}>
+              <h1 className="app-title" style={styles.title}>Calculadora de Sacolas</h1>
+              <p className="app-subtitle" style={styles.subtitle}>
                 {admin
                   ? "Papel e plástico · custos, markup e preço final"
                   : "Papel e plástico · consulta de preços"}
               </p>
             </div>
           </div>
-          <nav style={styles.nav}>
+          <nav className="app-nav" style={styles.nav}>
             <button
               style={{ ...styles.navBtn, ...(tab === "calc" ? styles.navBtnActive : {}) }}
               onClick={() => setTab("calc")}>
@@ -670,7 +670,7 @@ function App() {
         </div>
       </header>
 
-      <main style={styles.main}>
+      <main className="app-main" style={styles.main}>
         {tab === "calc" && <Calculator config={config} admin={admin} />}
         {tab === "plastic" && <PlasticCalculator config={config} admin={admin} />}
         {admin && tab === "cotacao" && <QuotationHub config={config} onUpdate={updateConfig} />}
@@ -713,9 +713,9 @@ function Calculator({ config, admin }) {
               usaIlhos, usaHotStamp, hotLarg, hotAlt, markup, desconto, config]);
 
   return (
-    <div style={styles.calcGrid}>
+    <div className="app-calc-grid" style={styles.calcGrid}>
       {/* COLUNA ESQUERDA: FORM */}
-      <section style={styles.card}>
+      <section className="app-card" style={styles.card}>
         <h2 style={styles.cardTitle}>Pedido</h2>
 
         <Field label="Modelo da sacola">
@@ -813,7 +813,7 @@ function Calculator({ config, admin }) {
       </section>
 
       {/* COLUNA DIREITA: RESULTADO */}
-      <section style={{ ...styles.card, ...styles.resultCard }}>
+      <section className="app-card" style={{ ...styles.card, ...styles.resultCard }}>
         {orcamento.erro
           ? <p style={styles.error}>{orcamento.erro}</p>
           : <Resultado o={orcamento} config={config} admin={admin} />
@@ -825,6 +825,7 @@ function Calculator({ config, admin }) {
 
 function Resultado({ o, config, admin }) {
   const c = o.componentes;
+  const [mostrarOrcamento, setMostrarOrcamento] = useState(false);
 
   // Insumos de produção (multiplicam por markup): papel+imp, cola, chapa
   const insumosProducao = [
@@ -870,7 +871,7 @@ function Resultado({ o, config, admin }) {
       {admin && (
         <>
           <h3 style={styles.sectionTitle}>Insumos de produção (× {(o.calculo.markupEfetivo || o.markup).toFixed(2)})</h3>
-          <table style={styles.table}>
+          <table className="app-table" style={styles.table}>
             <tbody>
               {insumosProducao.map(([lbl, val, det], i) => (
                 <tr key={i}>
@@ -907,7 +908,7 @@ function Resultado({ o, config, admin }) {
       <h3 style={styles.sectionTitle}>
         {admin ? "Extras (já com margem — somam direto)" : "Acabamentos inclusos"}
       </h3>
-      <table style={styles.table}>
+      <table className="app-table" style={styles.table}>
         <tbody>
           {extras.map(([lbl, val, det], i) => (
             <tr key={i}>
@@ -930,7 +931,7 @@ function Resultado({ o, config, admin }) {
       {admin && o.desconto > 0 && (
         <>
           <h3 style={styles.sectionTitle}>Desconto</h3>
-          <table style={styles.table}>
+          <table className="app-table" style={styles.table}>
             <tbody>
               <tr>
                 <td style={styles.tdLabel}>Preço antes do desconto</td>
@@ -958,10 +959,443 @@ function Resultado({ o, config, admin }) {
         )}
       </div>
 
-      <p style={styles.disclaimer}>
-        ⓘ Só papel + impressão + cola + chapa multiplicam pelo markup. Alça, laminação, verniz e hot stamping já vêm com margem embutida no preço.
-      </p>
+      <button
+        style={{
+          marginTop: 14,
+          width: "100%",
+          padding: "14px 20px",
+          background: palette.accent,
+          color: "#fff",
+          border: "none",
+          borderRadius: 10,
+          fontSize: 15,
+          fontWeight: 700,
+          cursor: "pointer",
+          letterSpacing: 0.3,
+        }}
+        onClick={() => setMostrarOrcamento(true)}
+      >
+        📄 Gerar orçamento imprimível
+      </button>
+
+      <ComparadorTiragens o={o} config={config} />
+
+      {admin && (
+        <p style={styles.disclaimer}>
+          ⓘ Só papel + impressão + cola + chapa multiplicam pelo markup. Alça, laminação, verniz e hot stamping já vêm com margem embutida no preço.
+        </p>
+      )}
+
+      {mostrarOrcamento && (
+        <GerarOrcamentoModal o={o} config={config} onClose={() => setMostrarOrcamento(false)} />
+      )}
     </>
+  );
+}
+
+// Gera um orçamento imprimível no formato oficial da Flor de Maria.
+// Abre um modal com dados do cliente + preview do documento + botão de imprimir.
+function GerarOrcamentoModal({ o, config, onClose }) {
+  // Dados do vendedor e cliente — preenchidos pelo usuário
+  const [numOrc, setNumOrc] = useState(String(Math.floor(1000 + Math.random() * 9000)));
+  const [grupo, setGrupo] = useState("");
+  const [vendedor, setVendedor] = useState("");
+  const [destinatario, setDestinatario] = useState("");
+  const [responsavel, setResponsavel] = useState("");
+  const [email, setEmail] = useState("");
+  const [telefone, setTelefone] = useState("");
+  const [cnpj, setCnpj] = useState("");
+  const [cidade, setCidade] = useState("");
+  const [validade, setValidade] = useState("7");
+  const [prazoEntrega, setPrazoEntrega] = useState("25 DIAS ÚTEIS");
+  const [formaPagamento, setFormaPagamento] = useState("PARCELADO");
+
+  // Hoje no formato DD/MM/AAAA
+  const hoje = new Date();
+  const dataEmissao = `${String(hoje.getDate()).padStart(2, "0")}/${String(hoje.getMonth() + 1).padStart(2, "0")}/${hoje.getFullYear()}`;
+  const dataRodape = `${dataEmissao} ${String(hoje.getHours()).padStart(2, "0")}:${String(hoje.getMinutes()).padStart(2, "0")}`;
+
+  const imprimir = () => {
+    window.print();
+  };
+
+  const abrirWhatsApp = () => {
+    const tel = telefone.replace(/\D/g, "");
+    const msg = `Olá ${responsavel || destinatario || "cliente"}!%0A%0ASegue orçamento Nº ${numOrc} da Flor de Maria Embalagens:%0A%0A${o.qty.toLocaleString("pt-BR")} un. ${o.modelo.code} (${o.modelo.dim}) ${o.papel.nome}%0APreço unitário: ${fmtSimple(o.precoVendaUnitComDesconto)}%0ATotal: ${fmtSimple(o.totalVenda)}%0A%0AValidade: ${validade} dias · Prazo: ${prazoEntrega}%0A%0AQualquer dúvida estou à disposição!`;
+    const url = tel
+      ? `https://wa.me/55${tel}?text=${msg}`
+      : `https://wa.me/?text=${msg}`;
+    window.open(url, "_blank");
+  };
+
+  return (
+    <>
+      {/* CSS de impressão — só mostra o orçamento, esconde o resto */}
+      <style>{`
+        @media print {
+          body * { visibility: hidden !important; }
+          .orc-print, .orc-print * { visibility: visible !important; }
+          .orc-print {
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            padding: 20mm !important;
+            background: white !important;
+            box-shadow: none !important;
+          }
+          .orc-no-print { display: none !important; }
+          @page { size: A4; margin: 0; }
+        }
+      `}</style>
+
+      {/* Overlay escuro */}
+      <div
+        className="orc-no-print"
+        onClick={onClose}
+        style={{
+          position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)",
+          zIndex: 999, display: "flex", justifyContent: "center",
+          alignItems: "flex-start", padding: 20, overflow: "auto",
+        }}
+      >
+        {/* Container do modal */}
+        <div
+          onClick={(e) => e.stopPropagation()}
+          style={{
+            background: palette.paper, borderRadius: 12, maxWidth: 1000,
+            width: "100%", margin: "20px auto", padding: 0,
+            boxShadow: "0 20px 60px rgba(0,0,0,0.5)",
+          }}
+        >
+          {/* Barra superior — fora da impressão */}
+          <div className="orc-no-print orc-modal-topbar" style={{
+            display: "flex", justifyContent: "space-between", alignItems: "center",
+            padding: "16px 24px", borderBottom: `1px solid ${palette.rule}`,
+            background: palette.card, borderRadius: "12px 12px 0 0", flexWrap: "wrap", gap: 10,
+          }}>
+            <h2 style={{ margin: 0, fontSize: 18, color: palette.ink }}>
+              Gerar orçamento
+            </h2>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              <button onClick={abrirWhatsApp} style={{
+                padding: "10px 16px", background: "#25D366", color: "#fff",
+                border: "none", borderRadius: 8, cursor: "pointer", fontWeight: 600,
+              }}>
+                💬 WhatsApp
+              </button>
+              <button onClick={imprimir} style={{
+                padding: "10px 16px", background: palette.accent, color: "#fff",
+                border: "none", borderRadius: 8, cursor: "pointer", fontWeight: 600,
+              }}>
+                🖨️ Imprimir / Salvar PDF
+              </button>
+              <button onClick={onClose} style={{
+                padding: "10px 16px", background: "transparent", color: palette.ink,
+                border: `1px solid ${palette.rule}`, borderRadius: 8, cursor: "pointer",
+              }}>
+                Fechar
+              </button>
+            </div>
+          </div>
+
+          {/* Formulário de dados — fora da impressão */}
+          <div className="orc-no-print" style={{
+            padding: "16px 24px", background: palette.accentSoft,
+            borderBottom: `1px solid ${palette.rule}`,
+          }}>
+            <p style={{ ...styles.helpText, marginTop: 0, marginBottom: 12, fontSize: 13 }}>
+              Preencha os dados abaixo antes de imprimir. O preview atualiza em tempo real.
+            </p>
+            <div className="orc-modal-form" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
+              <OrcField label="Nº orçamento" value={numOrc} onChange={setNumOrc} />
+              <OrcField label="Vendedor" value={vendedor} onChange={setVendedor} placeholder="Ex: LUCAS MENEZES" />
+              <OrcField label="Grupo/Projeto" value={grupo} onChange={setGrupo} placeholder="Ex: BIOATIVA" />
+              <OrcField label="Destinatário" value={destinatario} onChange={setDestinatario} placeholder="Nome da empresa" />
+              <OrcField label="Responsável" value={responsavel} onChange={setResponsavel} placeholder="Nome do contato" />
+              <OrcField label="CNPJ/CPF" value={cnpj} onChange={setCnpj} placeholder="N/A" />
+              <OrcField label="E-mail" value={email} onChange={setEmail} placeholder="N/A" />
+              <OrcField label="Telefone" value={telefone} onChange={setTelefone} placeholder="(DDD) 00000-0000" />
+              <OrcField label="Cidade - UF" value={cidade} onChange={setCidade} placeholder="Ex: SANTAREM - PA" />
+              <OrcField label="Validade (dias)" value={validade} onChange={setValidade} />
+              <OrcField label="Prazo entrega" value={prazoEntrega} onChange={setPrazoEntrega} />
+              <OrcField label="Forma de pagamento" value={formaPagamento} onChange={setFormaPagamento} />
+            </div>
+          </div>
+
+          {/* PREVIEW DO ORÇAMENTO (que será impresso) */}
+          <div className="orc-print orc-modal-preview" style={{
+            padding: 32, background: "#fff", color: "#222", fontSize: 12, fontFamily: "Arial, sans-serif",
+            overflowX: "auto",
+          }}>
+            {/* Cabeçalho */}
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 20 }}>
+              <img src={LOGO_DATA_URL} alt="Flor de Maria" style={{
+                width: 80, height: 80, background: palette.accent, padding: 8, borderRadius: 4,
+              }} />
+              <div style={{ textAlign: "right", fontSize: 11, lineHeight: 1.5 }}>
+                <div style={{ fontSize: 14, fontWeight: 700, color: "#222", marginBottom: 2 }}>
+                  FLOR DE MARIA EIRELI
+                </div>
+                <div>CNPJ: 22.914.879/0001-10</div>
+                <div>RUA BAHIA, 613 - CENTRO</div>
+                <div>ITINGA DO MARANHÃO - MA</div>
+                <div>FONE: 0800 222 0055</div>
+              </div>
+            </div>
+
+            <hr style={{ border: "none", borderTop: "1px solid #ddd", margin: "0 0 14px 0" }} />
+
+            {/* Nº orçamento / validade */}
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 10, fontSize: 12 }}>
+              <div><strong>ORÇAMENTO Nº:</strong> {numOrc}</div>
+              <div><strong>VALIDADE:</strong> {validade}</div>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 14, fontSize: 12 }}>
+              <div>
+                <div><strong>EMISSÃO:</strong> {dataEmissao}</div>
+                <div><strong>VENDEDOR:</strong> {vendedor || "—"}</div>
+              </div>
+              <div><strong>PRAZO DE ENTREGA:</strong> {prazoEntrega}</div>
+            </div>
+
+            <hr style={{ border: "none", borderTop: "1px solid #ddd", margin: "4px 0 14px 0" }} />
+
+            {/* Destinatário */}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 20, fontSize: 12 }}>
+              <div>
+                <div><strong>DESTINATÁRIO:</strong> {destinatario || "—"}</div>
+                <div><strong>EMAIL:</strong> {email || "N/A"}</div>
+                <div><strong>CNPJ/CPF:</strong> {cnpj || "N/A"}</div>
+              </div>
+              <div>
+                <div><strong>RESPONSÁVEL:</strong> {responsavel || "—"}</div>
+                <div><strong>TELEFONE:</strong> {telefone || "0"}</div>
+                <div><strong>CIDADE - UF:</strong> {cidade || "—"}</div>
+              </div>
+            </div>
+
+            {/* Título dos itens */}
+            <div style={{
+              textAlign: "center", fontSize: 16, fontWeight: 700, color: "#222",
+              padding: "12px 0", borderBottom: `3px solid ${palette.accent}`, marginBottom: 14,
+            }}>
+              ITENS DO PEDIDO - PAPEL
+            </div>
+
+            {/* Grupo */}
+            {grupo && (
+              <div style={{
+                background: "#f5f5f5", padding: "8px 12px", fontWeight: 600,
+                fontSize: 13, borderLeft: `4px solid ${palette.accent}`, marginBottom: 8,
+              }}>
+                Grupo {grupo}
+              </div>
+            )}
+
+            {/* Tabela de itens */}
+            <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: 16, fontSize: 12 }}>
+              <thead>
+                <tr style={{ background: "#f5f5f5" }}>
+                  <th style={{ padding: 8, textAlign: "left", border: "1px solid #ddd" }}>Qtd</th>
+                  <th style={{ padding: 8, textAlign: "left", border: "1px solid #ddd" }}>Dimensão</th>
+                  <th style={{ padding: 8, textAlign: "left", border: "1px solid #ddd" }}>Papel</th>
+                  <th style={{ padding: 8, textAlign: "left", border: "1px solid #ddd" }}>Modelo</th>
+                  <th style={{ padding: 8, textAlign: "left", border: "1px solid #ddd" }}>Cor</th>
+                  <th style={{ padding: 8, textAlign: "left", border: "1px solid #ddd" }}>Alça</th>
+                  <th style={{ padding: 8, textAlign: "right", border: "1px solid #ddd" }}>Valor UN</th>
+                  <th style={{ padding: 8, textAlign: "right", border: "1px solid #ddd" }}>Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td style={{ padding: 8, border: "1px solid #ddd" }}>{o.qty}</td>
+                  <td style={{ padding: 8, border: "1px solid #ddd" }}>{o.modelo.code} - {o.modelo.dim.toUpperCase()}</td>
+                  <td style={{ padding: 8, border: "1px solid #ddd" }}>{o.papel.nome}</td>
+                  <td style={{ padding: 8, border: "1px solid #ddd" }}>SACOLA DE PAPEL COM ALÇA</td>
+                  <td style={{ padding: 8, border: "1px solid #ddd" }}>N/A</td>
+                  <td style={{ padding: 8, border: "1px solid #ddd" }}>C/Alça - {o.alca.nome}</td>
+                  <td style={{ padding: 8, border: "1px solid #ddd", textAlign: "right" }}>
+                    {o.precoVendaUnitComDesconto.toFixed(2).replace(".", ",")}
+                  </td>
+                  <td style={{ padding: 8, border: "1px solid #ddd", textAlign: "right" }}>
+                    {o.totalVenda.toFixed(2).replace(".", ",")}
+                  </td>
+                </tr>
+                <tr style={{ background: "#fafafa", fontWeight: 600 }}>
+                  <td style={{ padding: 8, border: "1px solid #ddd" }}>{o.qty}</td>
+                  <td colSpan={6} style={{ padding: 8, border: "1px solid #ddd" }}></td>
+                  <td style={{ padding: 8, border: "1px solid #ddd", textAlign: "right" }}>
+                    {o.totalVenda.toFixed(2).replace(".", ",")}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+
+            {/* Totais */}
+            <div style={{ textAlign: "right", marginBottom: 20 }}>
+              <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>
+                SUBTOTAL: R$ {o.totalVenda.toFixed(2).replace(".", ",")}
+              </div>
+              <div style={{ fontSize: 18, fontWeight: 700, color: palette.accent }}>
+                VALOR LÍQUIDO: R$ {o.totalVenda.toFixed(2).replace(".", ",")}
+              </div>
+            </div>
+
+            {/* Observações padrão */}
+            <div style={{ marginBottom: 20 }}>
+              <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>OBSERVAÇÕES:</div>
+              <ol style={{
+                paddingLeft: 18, fontSize: 10.5, lineHeight: 1.5, color: "#333",
+                border: "1px solid #ddd", padding: "10px 10px 10px 28px", borderRadius: 4,
+              }}>
+                <li><strong>Reservamo-nos o direito de faturar e entregar 10% a mais ou menos da quantidade solicitada.</strong> (Essa margem é comum na fabricação de sacolas personalizadas).</li>
+                <li>Frete Grátis apenas para Marabá - PA e Imperatriz - MA. Para demais regiões o frete é por conta do cliente.</li>
+                <li>O prazo de entrega combinado começará a vigorar a partir da arte aprovada e pagamento total ou parcial do pedido.</li>
+                <li>Nos pedidos de sacolas cuja especificação de cor não contenha indicação de código Pantone (PMS), poderá haver variação de tonalidade em relação a pedidos anteriores. Tal variação decorre das limitações técnicas do processo de produção e da ausência de referência exata para correspondência de cor. Sendo assim, não responsabilizamos por eventuais diferenças de tonalidade entre os lotes, desde que mantidos dentro dos padrões aceitáveis de variação do setor.</li>
+                <li>As caixas personalizadas adquiridas serão enviadas desmontadas, em razão das limitações logísticas e da necessidade de otimização do acondicionamento para transporte. Tal procedimento visa garantir a integridade dos produtos e a redução de custos com frete.</li>
+                <li>Ao ser autorizada (por meio eletrônico ou assinado), essa proposta se valida formalmente como CONTRATO DE VENDA.</li>
+              </ol>
+            </div>
+
+            {/* Forma de pagamento */}
+            <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 32 }}>
+              Forma de Pagamento: {formaPagamento}
+            </div>
+
+            {/* Assinaturas */}
+            <div style={{ display: "flex", justifyContent: "space-around", marginTop: 50, fontSize: 11 }}>
+              <div style={{ textAlign: "center", width: "40%" }}>
+                <div style={{ borderTop: "1px solid #222", paddingTop: 6 }}>
+                  <strong>{vendedor || "VENDEDOR"}</strong>
+                  <div>Vendedor(a)</div>
+                </div>
+              </div>
+              <div style={{ textAlign: "center", width: "40%" }}>
+                <div style={{ borderTop: "1px solid #222", paddingTop: 6 }}>
+                  <strong>{destinatario || "CLIENTE"}</strong>
+                  <div>Cliente</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Rodapé */}
+            <div style={{
+              display: "flex", justifyContent: "space-between", marginTop: 40,
+              paddingTop: 12, borderTop: "1px solid #ddd", fontSize: 10, color: "#666",
+            }}>
+              <span>{dataRodape}</span>
+              <span>Página 1 de 1</span>
+              <span>www.flordemariaemb.com.br</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+// Campo pequeno de input pro formulário do orçamento
+function OrcField({ label, value, onChange, placeholder }) {
+  return (
+    <label style={{ display: "block", fontSize: 11, color: palette.inkSoft, fontWeight: 600 }}>
+      {label}
+      <input
+        type="text" value={value || ""} onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder || ""}
+        style={{
+          width: "100%", marginTop: 3, padding: "6px 8px", fontSize: 13,
+          border: `1px solid ${palette.rule}`, borderRadius: 6, background: "#fff",
+          color: palette.ink, fontWeight: 400,
+        }}
+      />
+    </label>
+  );
+}
+
+// Compara o mesmo pedido em 4 faixas fixas: 300, 500, 1.000, 5.000.
+// Útil pro vendedor mostrar pro cliente que "em maior volume sai mais barato".
+function ComparadorTiragens({ o, config }) {
+  const faixas = [300, 500, 1000, 5000];
+  const comparacoes = useMemo(() => {
+    return faixas.map((qty) => {
+      const orc = calcOrcamento({
+        modelCode: o.modelo.code,
+        paperId: o.papel.id,
+        qty,
+        alcaId: o.alca.id,
+        coresLogomarca: o.extras.numChapas,
+        usaLaminacao: o.componentes.laminacao > 0,
+        usaVerniz: o.componentes.verniz > 0,
+        usaIlhos: o.componentes.ilhos > 0,
+        usaHotStamp: o.componentes.hotChapa > 0 || o.componentes.hotFilme > 0,
+        hotLarg: o.componentes.hotChapa > 0 ? (o.extras.chapaInfo.largFinal - 1) : 0,
+        hotAlt: o.componentes.hotChapa > 0 ? (o.extras.chapaInfo.altFinal - 1) : 0,
+        markup: o.markup,
+        desconto: 0,
+      }, config);
+      return { qty, orc };
+    });
+  }, [o.modelo.code, o.papel.id, o.alca.id, o.markup, config]);
+
+  const atualQty = o.qty;
+  const precoAtual = o.precoVendaUnitComDesconto;
+
+  return (
+    <div style={{
+      marginTop: 20,
+      padding: "16px 18px",
+      background: palette.accentSoft,
+      borderRadius: 10,
+      border: `1px solid ${palette.rule}`,
+    }}>
+      <h3 style={{ ...styles.sectionTitle, marginTop: 0, marginBottom: 12 }}>
+        📊 Comparativo de tiragens
+      </h3>
+      <p style={{ ...styles.helpText, marginTop: 0, marginBottom: 12, fontSize: 13 }}>
+        Mesmo pedido em outras quantidades — útil pra mostrar ao cliente o ganho com volume.
+      </p>
+      <table className="app-table" style={styles.table}>
+        <thead>
+          <tr>
+            <th style={{ textAlign: "left", padding: "6px 8px", fontSize: 12, color: palette.inkSoft }}>Tiragem</th>
+            <th style={{ textAlign: "right", padding: "6px 8px", fontSize: 12, color: palette.inkSoft }}>Preço/sacola</th>
+            <th style={{ textAlign: "right", padding: "6px 8px", fontSize: 12, color: palette.inkSoft }}>Total do pedido</th>
+            <th style={{ textAlign: "right", padding: "6px 8px", fontSize: 12, color: palette.inkSoft }}>Economia/un</th>
+          </tr>
+        </thead>
+        <tbody>
+          {comparacoes.map(({ qty, orc }) => {
+            if (orc.erro) return null;
+            const preco = orc.precoVendaUnitComDesconto;
+            const total = orc.totalVenda;
+            const economia = precoAtual - preco; // quanto mais barato que o pedido atual
+            const atual = qty === atualQty;
+            return (
+              <tr key={qty} style={{
+                borderBottom: `1px solid ${palette.rule}`,
+                background: atual ? palette.card : "transparent",
+                fontWeight: atual ? 600 : 400,
+              }}>
+                <td style={{ padding: "8px", fontSize: 14 }}>
+                  {qty.toLocaleString("pt-BR")} un.
+                  {atual && <span style={{ marginLeft: 6, fontSize: 11, color: palette.accent, fontWeight: 700 }}>(atual)</span>}
+                </td>
+                <td style={{ padding: "8px", textAlign: "right", fontSize: 14 }}>
+                  {fmtSimple(preco)}
+                </td>
+                <td style={{ padding: "8px", textAlign: "right", fontSize: 14 }}>
+                  {fmtSimple(total)}
+                </td>
+                <td style={{ padding: "8px", textAlign: "right", fontSize: 13, color: economia > 0.01 ? palette.good : (economia < -0.01 ? palette.err : palette.inkSoft) }}>
+                  {Math.abs(economia) < 0.01 ? "—" : (economia > 0 ? `-${fmtSimple(economia)}` : `+${fmtSimple(-economia)}`)}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -996,6 +1430,71 @@ function distModelo(dimsCliente, dimsModelo) {
   const dP = mP - cP;
   const dist = Math.abs(dL) + Math.abs(dA) + Math.abs(dP);
   return { dist, dL, dA, dP };
+}
+
+// Desenho SVG proporcional da sacola de papel (estilo foto real).
+// Sacola branca com alças vermelhas (gorgurão/cordão), vista 3/4 com volume.
+// Se `escalaRef` for passada, usa como referência global (permite comparar modelos
+// lado a lado — sacolas maiores aparecem maiores).
+function SacolaSVG({ dims, size = 70, escalaRef = null }) {
+  if (!dims) return null;
+  const [larg, alt, prof] = dims;
+  // Escala: se há referência global, usa ela; senão normaliza a sacola pra caber no quadro
+  const maxDim = escalaRef || Math.max(larg + prof * 0.5, alt + prof * 0.3);
+  const scale = (size - 14) / maxDim;
+  const L = larg * scale;
+  const A = alt * scale;
+  const P = prof * scale * 0.55; // vista oblíqua
+  const cx = size / 2;
+  const cy = size / 2 + 2;
+  // Posições:
+  const fx = cx - L / 2;
+  const fy = cy - A / 2 + P / 2;
+  // Lateral direita (profundidade visível)
+  const lat = [
+    [fx + L, fy],
+    [fx + L + P, fy - P],
+    [fx + L + P, fy + A - P],
+    [fx + L, fy + A],
+  ];
+  // Topo (abertura da sacola, trapézio em perspectiva)
+  const topo = [
+    [fx, fy],
+    [fx + L, fy],
+    [fx + L + P, fy - P],
+    [fx + P, fy - P],
+  ];
+  // Pontos das alças (ilhoses)
+  const alcaY = fy - 1;
+  const ilhos1 = [fx + L * 0.25, alcaY];
+  const ilhos2 = [fx + L * 0.75, alcaY];
+  // Altura do arco das alças (proporcional à altura da sacola)
+  const alcaAlt = A * 0.35;
+  const alcaTopo = alcaY - alcaAlt;
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ display: "block" }}>
+      {/* Lateral direita (sombra leve) */}
+      <polygon points={lat.map(p => p.join(",")).join(" ")}
+               fill="#EDE5DE" stroke="#8A7C72" strokeWidth="0.5" strokeLinejoin="round" />
+      {/* Topo (abertura interna, mais escuro) */}
+      <polygon points={topo.map(p => p.join(",")).join(" ")}
+               fill="#C9BFB5" stroke="#8A7C72" strokeWidth="0.5" strokeLinejoin="round" />
+      {/* Face frontal (branca) */}
+      <rect x={fx} y={fy} width={L} height={A}
+            fill="#FFFFFF" stroke="#8A7C72" strokeWidth="0.6" />
+      {/* Vinco vertical da dobra lateral esquerda */}
+      <line x1={fx + P * 0.3} y1={fy + P * 0.1} x2={fx + P * 0.3} y2={fy + A}
+            stroke="#C9BFB5" strokeWidth="0.3" strokeDasharray="1,1" opacity="0.5" />
+      {/* Alças vermelhas (cordão/gorgurão) — duas curvas com cor do vinho/vermelho */}
+      <path d={`M ${ilhos1[0]} ${ilhos1[1]} Q ${(ilhos1[0] + ilhos2[0]) / 2 - L*0.08} ${alcaTopo} ${ilhos2[0]} ${ilhos2[1]}`}
+            fill="none" stroke="#C8102E" strokeWidth="1.3" strokeLinecap="round" />
+      <path d={`M ${ilhos1[0]} ${ilhos1[1]} Q ${(ilhos1[0] + ilhos2[0]) / 2 + L*0.08} ${alcaTopo - 1} ${ilhos2[0]} ${ilhos2[1]}`}
+            fill="none" stroke="#E63946" strokeWidth="1.1" strokeLinecap="round" opacity="0.8" />
+      {/* Ilhoses (círculos pequenos prata) */}
+      <circle cx={ilhos1[0]} cy={ilhos1[1]} r={1.2} fill="#C0C0C0" stroke="#8A7C72" strokeWidth="0.3" />
+      <circle cx={ilhos2[0]} cy={ilhos2[1]} r={1.2} fill="#C0C0C0" stroke="#8A7C72" strokeWidth="0.3" />
+    </svg>
+  );
 }
 
 function ModeloFinder({ config, onSelect }) {
@@ -1042,7 +1541,7 @@ function ModeloFinder({ config, onSelect }) {
   };
 
   return (
-    <div style={styles.card}>
+    <div className="app-card" style={styles.card}>
       <h2 style={styles.cardTitle}>Buscar modelo aproximado</h2>
       <p style={styles.subtle}>
         Digite as dimensões da sacola do cliente (ou da concorrência) e o sistema
@@ -1074,15 +1573,22 @@ function ModeloFinder({ config, onSelect }) {
         </p>
       )}
 
-      {temBusca && resultados.length > 0 && (
+      {temBusca && resultados.length > 0 && (() => {
+        // Calcula a escala comum: a maior dimensão aparente entre todos os modelos
+        const escalaRef = Math.max(...resultados.map(r => {
+          const [L, A, P] = r.dims;
+          return Math.max(L + P * 0.5, A + P * 0.3);
+        }));
+        return (
         <>
           <h3 style={{ ...styles.sectionTitle, marginTop: 24 }}>
             5 modelos mais próximos de {larg}×{alt}×{prof} cm
           </h3>
-          <table style={styles.table}>
+          <table className="app-table" style={styles.table}>
             <thead>
               <tr>
-                <th style={{ textAlign: "left", padding: "8px", fontSize: 13, color: palette.inkSoft }}>#</th>
+                <th style={{ textAlign: "center", padding: "8px", fontSize: 13, color: palette.inkSoft, width: 40 }}>#</th>
+                <th style={{ textAlign: "center", padding: "8px", fontSize: 13, color: palette.inkSoft, width: 80 }}>Visual</th>
                 <th style={{ textAlign: "left", padding: "8px", fontSize: 13, color: palette.inkSoft }}>Modelo</th>
                 <th style={{ textAlign: "left", padding: "8px", fontSize: 13, color: palette.inkSoft }}>Dimensões</th>
                 <th style={{ textAlign: "left", padding: "8px", fontSize: 13, color: palette.inkSoft }}>Diferença</th>
@@ -1099,8 +1605,13 @@ function ModeloFinder({ config, onSelect }) {
                     borderBottom: `1px solid ${palette.rule}`,
                     background: i === 0 ? palette.accentSoft : "transparent",
                   }}>
-                    <td style={{ padding: "10px 8px", fontWeight: 600 }}>
+                    <td style={{ padding: "10px 8px", fontWeight: 600, textAlign: "center" }}>
                       {i === 0 && exato ? "✓" : i + 1}
+                    </td>
+                    <td style={{ padding: "6px 8px", textAlign: "center" }}>
+                      <div style={{ display: "inline-block" }}>
+                        <SacolaSVG dims={r.dims} size={60} escalaRef={escalaRef} />
+                      </div>
                     </td>
                     <td style={{ padding: "10px 8px", fontWeight: 600 }}>
                       {r.modelo.code}
@@ -1122,11 +1633,15 @@ function ModeloFinder({ config, onSelect }) {
               })}
             </tbody>
           </table>
+          <p style={{ ...styles.helpText, marginTop: 8, fontSize: 12, fontStyle: "italic" }}>
+            As ilustrações são proporcionais — sacolas maiores aparecem maiores que as pequenas, permitindo comparação visual.
+          </p>
           <p style={{ ...styles.helpText, marginTop: 14, fontSize: 13 }}>
             <strong>Como ler:</strong> a diferença mostra o quanto cada modelo cresce (+) ou diminui (−) em relação à sacola do cliente. Preço de referência: Offset 180g, 1.000un, alça cordão atacado — ajuste depois na aba <strong>Sacola de papel</strong> conforme o pedido real.
           </p>
         </>
-      )}
+        );
+      })()}
     </div>
   );
 }
@@ -1201,9 +1716,9 @@ function PlasticCalculator({ config, admin }) {
   [categoriaId, modelCode, qty, cores, lados, desconto, config]);
 
   return (
-    <div style={styles.calcGrid}>
+    <div className="app-calc-grid" style={styles.calcGrid}>
       {/* COLUNA ESQUERDA: FORM */}
-      <section style={styles.card}>
+      <section className="app-card" style={styles.card}>
         <h2 style={styles.cardTitle}>Pedido — sacola de plástico</h2>
 
         <Field label="Categoria">
@@ -1303,7 +1818,7 @@ function PlasticCalculator({ config, admin }) {
       </section>
 
       {/* COLUNA DIREITA: RESULTADO */}
-      <section style={{ ...styles.card, ...styles.resultCard }}>
+      <section className="app-card" style={{ ...styles.card, ...styles.resultCard }}>
         {orcamento.erro
           ? <p style={styles.error}>{orcamento.erro}</p>
           : <ResultadoPlastico o={orcamento} config={config} admin={admin} />
@@ -1325,7 +1840,7 @@ function ResultadoPlastico({ o, config, admin }) {
       </p>
 
       <h3 style={styles.sectionTitle}>Composição do preço por sacola</h3>
-      <table style={styles.table}>
+      <table className="app-table" style={styles.table}>
         <tbody>
           <tr>
             <td style={styles.tdLabel}>
@@ -1454,7 +1969,7 @@ function AlcaQuotation({ config, onUpdate }) {
 
       <div style={styles.quotGrid}>
         {/* FORM */}
-        <section style={styles.card}>
+        <section className="app-card" style={styles.card}>
           <h3 style={styles.sectionTitle}>Dados da proposta</h3>
 
           <Field label="Nome da alça (descrição)">
@@ -1496,10 +2011,10 @@ function AlcaQuotation({ config, onUpdate }) {
         </section>
 
         {/* RESULT */}
-        <section style={styles.card}>
+        <section className="app-card" style={styles.card}>
           <h3 style={styles.sectionTitle}>Cálculo passo a passo</h3>
 
-          <table style={styles.table}>
+          <table className="app-table" style={styles.table}>
             <tbody>
               <tr>
                 <td style={styles.tdLabel}>
@@ -1595,7 +2110,7 @@ function HotStampingQuotation({ config }) {
 
       <div style={styles.quotGrid}>
         {/* FORM */}
-        <section style={styles.card}>
+        <section className="app-card" style={styles.card}>
           <h3 style={styles.sectionTitle}>Arte e tiragem</h3>
 
           <div style={styles.row2}>
@@ -1636,9 +2151,9 @@ function HotStampingQuotation({ config }) {
         </section>
 
         {/* RESULT */}
-        <section style={styles.card}>
+        <section className="app-card" style={styles.card}>
           <h3 style={styles.sectionTitle}>Chapa (custo total do pedido)</h3>
-          <table style={styles.table}>
+          <table className="app-table" style={styles.table}>
             <tbody>
               <tr>
                 <td style={styles.tdLabel}>
@@ -1694,7 +2209,7 @@ function HotStampingQuotation({ config }) {
           </table>
 
           <h3 style={styles.sectionTitle}>Filme (custo por sacola)</h3>
-          <table style={styles.table}>
+          <table className="app-table" style={styles.table}>
             <tbody>
               <tr>
                 <td style={styles.tdLabel}>
@@ -1830,7 +2345,7 @@ function PaperQuotation({ config, onUpdate }) {
 
       <div style={styles.quotGrid}>
         {/* FORM */}
-        <section style={styles.card}>
+        <section className="app-card" style={styles.card}>
           <h3 style={styles.sectionTitle}>Dados da proposta</h3>
 
           <Field label="Nome do papel (descrição)">
@@ -1878,10 +2393,10 @@ function PaperQuotation({ config, onUpdate }) {
         </section>
 
         {/* RESULT */}
-        <section style={styles.card}>
+        <section className="app-card" style={styles.card}>
           <h3 style={styles.sectionTitle}>Cálculo passo a passo</h3>
 
-          <table style={styles.table}>
+          <table className="app-table" style={styles.table}>
             <tbody>
               <tr>
                 <td style={styles.tdLabel}>
@@ -1928,7 +2443,7 @@ function PaperQuotation({ config, onUpdate }) {
               <p style={styles.helpText}>
                 Custo de papel + impressão por sacola para cada modelo da sua linha (sem cola, alça, etc.).
               </p>
-              <table style={styles.table}>
+              <table className="app-table" style={styles.table}>
                 <thead>
                   <tr>
                     <th style={styles.thLeft}>Modelo</th>
@@ -2449,7 +2964,8 @@ const palette = {
 const globalCSS = `
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
 * { box-sizing: border-box; }
-body { margin: 0; }
+html, body { margin: 0; -webkit-text-size-adjust: 100%; }
+body { margin: 0; overflow-x: hidden; }
 input[type="number"]::-webkit-outer-spin-button,
 input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 input[type="number"] { -moz-appearance: textfield; }
@@ -2463,6 +2979,43 @@ details summary:before {
   transition: transform 0.15s; color: ${palette.accent};
 }
 details[open] summary:before { transform: rotate(90deg); }
+
+/* --- RESPONSIVO: MOBILE --- */
+@media (max-width: 700px) {
+  /* Header mais compacto */
+  .app-header-inner { padding: 0 16px !important; }
+  .app-title { font-size: 20px !important; }
+  .app-subtitle { font-size: 12px !important; }
+  /* Logo menor */
+  .app-logo { width: 42px !important; height: 42px !important; }
+  /* Cards com menos padding */
+  .app-card { padding: 16px !important; }
+  .app-main { padding: 0 12px !important; }
+  /* Nav horizontal com scroll se precisar */
+  .app-nav {
+    overflow-x: auto; -webkit-overflow-scrolling: touch;
+    flex-wrap: nowrap !important; justify-content: flex-start !important;
+    gap: 4px !important; padding-bottom: 4px;
+  }
+  .app-nav button {
+    flex-shrink: 0; font-size: 13px !important; padding: 8px 12px !important;
+  }
+  /* Grid principal: uma coluna só */
+  .app-calc-grid { grid-template-columns: 1fr !important; gap: 16px !important; }
+  /* Tabelas com fonte menor */
+  .app-table { font-size: 13px !important; }
+  /* Modal do orçamento: ajustes */
+  .orc-modal-form { grid-template-columns: repeat(2, 1fr) !important; }
+  .orc-modal-preview { padding: 16px !important; font-size: 10px !important; }
+  .orc-modal-topbar { flex-wrap: wrap; gap: 8px !important; }
+  .orc-modal-topbar button { font-size: 12px !important; padding: 8px 12px !important; }
+}
+
+/* --- RESPONSIVO: CELULAR BEM PEQUENO --- */
+@media (max-width: 400px) {
+  .orc-modal-form { grid-template-columns: 1fr !important; }
+  .orc-modal-preview { padding: 10px !important; font-size: 9px !important; }
+}
 `;
 
 const styles = {
@@ -2524,7 +3077,7 @@ const styles = {
     borderTop: `1px solid ${palette.rule}`,
   },
   calcGrid: {
-    display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))",
+    display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
     gap: 24,
   },
   card: {
