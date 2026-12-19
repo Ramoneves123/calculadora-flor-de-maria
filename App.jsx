@@ -125,7 +125,11 @@ const ACESSORIOS_BASE = [
   {
     id: "papel_seda",
     nome: "Papel de Seda",
-    observacoes: ["Única cor de papel (BRANCO)", "Somente 1 cor de pintura"],
+    observacoes: [
+      "Cor do papel: Branco",
+      "Cores de impressão: várias cores disponíveis",
+      "Somente 1 cor de impressão por pedido",
+    ],
     itens: [
       {
         id: "papel_seda_20g",
@@ -149,7 +153,11 @@ const ACESSORIOS_BASE = [
   {
     id: "fita_cetim",
     nome: "Fita Personalizada — Cetim",
-    observacoes: ["Apenas 1 cor de impressão"],
+    observacoes: [
+      "Cores da fita: várias cores disponíveis",
+      "Cores de impressão: Dourado, Prata, Rosê e Preto",
+      "Apenas 1 cor de impressão por pedido",
+    ],
     itens: [
       {
         id: "fita_22mm",
@@ -174,7 +182,11 @@ const ACESSORIOS_BASE = [
   {
     id: "adesivos",
     nome: "Adesivos Personalizados",
-    observacoes: ["Apenas 1 cor de impressão"],
+    observacoes: [
+      "Cores do adesivo: Branco, Preto e Transparente",
+      "Cores de impressão: Dourado, Prata, Rosê e Preto",
+      "Apenas 1 cor de impressão por pedido",
+    ],
     itens: [
       {
         id: "adesivo_lacre",
@@ -417,7 +429,7 @@ const CONFIG_PADRAO = {
 // PERSISTÊNCIA
 // =====================================================================
 
-const STORAGE_KEY = "calc_sacolas_papel_v26";
+const STORAGE_KEY = "calc_sacolas_papel_v27";
 
 async function loadConfig() {
   try {
@@ -2305,11 +2317,22 @@ function AcessoriosView({ config, onAdicionarItem }) {
 
       {acessorios.map((cat) => (
         <div key={cat.id} style={{ marginTop: 28 }}>
-          <h3 style={{ ...styles.sectionTitle, marginBottom: 6 }}>{cat.nome}</h3>
+          <h3 style={{ ...styles.sectionTitle, marginBottom: 10 }}>{cat.nome}</h3>
           {cat.observacoes && cat.observacoes.length > 0 && (
-            <p style={{ ...styles.helpText, marginTop: 0, marginBottom: 14, fontSize: 12, color: palette.accent, fontWeight: 600 }}>
-              {cat.observacoes.map((o) => "• " + o).join(" ")}
-            </p>
+            <div style={{
+              marginBottom: 16,
+              padding: "12px 14px",
+              background: palette.accentSoft,
+              borderLeft: `3px solid ${palette.accent}`,
+              borderRadius: 6,
+            }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: palette.accent, marginBottom: 6, letterSpacing: 0.5 }}>
+                ℹ️ INFORMAÇÕES
+              </div>
+              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: palette.ink, lineHeight: 1.6 }}>
+                {cat.observacoes.map((o, i) => <li key={i}>{o}</li>)}
+              </ul>
+            </div>
           )}
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 14 }}>
