@@ -210,6 +210,76 @@ const ACESSORIOS_BASE = [
   },
 ];
 
+// ---------- CAIXAS (personalizadas, sacola-caixa, bolsinhas) ----------
+// Mesma estrutura dos Acessórios, mas separada em aba própria.
+// Produzidas em papel 180g ou 240g para maior firmeza.
+const CAIXAS_BASE = [
+  {
+    id: "caixas_presente",
+    nome: "Caixas para Presente",
+    observacoes: [
+      "Produção em papel 180g ou 240g (maior firmeza)",
+      "Personalização: cor do papel + impressão do desejo do cliente",
+      "Impressão em hot stamping (dourado, prata, rosê, preto) ou offset",
+      "Preço por unidade — digite a quantidade desejada",
+    ],
+    itens: [
+      {
+        id: "caixa_tampa_g",
+        descricao: "Caixa c/ Tampa G — 27,5 × 39,5 × 11 cm (lar × comp × alt)",
+        modo: "unitario",
+        faixas: [
+          { label: "Por unidade", min: 1, precoUnit: 0 },
+        ],
+      },
+      {
+        id: "caixa_tampa_p",
+        descricao: "Caixa c/ Tampa P — 15 × 20 × 06 cm (lar × comp × alt)",
+        modo: "unitario",
+        faixas: [
+          { label: "Por unidade", min: 1, precoUnit: 0 },
+        ],
+      },
+      {
+        id: "sacola_caixa",
+        descricao: "Sacola-caixa — dimensões a definir",
+        modo: "unitario",
+        faixas: [
+          { label: "Por unidade", min: 1, precoUnit: 0 },
+        ],
+      },
+    ],
+  },
+  {
+    id: "caixas_joias",
+    nome: "Caixas de Joias e Gaveta",
+    observacoes: [
+      "Produção em papel 180g ou 240g (maior firmeza)",
+      "Personalização: cor do papel + impressão do desejo do cliente",
+      "Impressão em hot stamping (dourado, prata, rosê, preto)",
+      "Preço por unidade — digite a quantidade desejada",
+    ],
+    itens: [
+      {
+        id: "caixa_gaveta",
+        descricao: "Caixa Gaveta — 11,5 × 14,5 × 05 cm (lar × comp × alt)",
+        modo: "unitario",
+        faixas: [
+          { label: "Por unidade", min: 1, precoUnit: 0 },
+        ],
+      },
+      {
+        id: "caixa_joias",
+        descricao: "Caixa de Joias — 10 × 10 × 04 cm (lar × comp × alt)",
+        modo: "unitario",
+        faixas: [
+          { label: "Por unidade", min: 1, precoUnit: 0 },
+        ],
+      },
+    ],
+  },
+];
+
 const PLASTIC_CATEGORIAS_BASE = [
   {
     id: "camiseta_hd_branca",
@@ -398,6 +468,7 @@ const CONFIG_PADRAO = {
     tiragemMinChapa: tMin,  // null = chapa dilui pela tiragem real; número = tiragem mínima para amortização
   })),
   acessorios: JSON.parse(JSON.stringify(ACESSORIOS_BASE)),
+  caixas: JSON.parse(JSON.stringify(CAIXAS_BASE)),
   papeis: PAPEIS_BASE.map(([id, nome, f66, f64]) => ({ id, nome, folha66: f66, folha64: f64, preco: f66 })),
   alcas: ALCAS_BASE.map(([id, nome, custo, precoMilheiro]) => ({ id, nome, custo, precoMilheiro })),
   laminacao: { ...LAMINACAO_BASE },
@@ -429,7 +500,7 @@ const CONFIG_PADRAO = {
 // PERSISTÊNCIA
 // =====================================================================
 
-const STORAGE_KEY = "calc_sacolas_papel_v27";
+const STORAGE_KEY = "calc_sacolas_papel_v30";
 
 async function loadConfig() {
   try {
@@ -771,6 +842,11 @@ function App() {
               Sacola de plástico
             </button>
             <button
+              style={{ ...styles.navBtn, ...(tab === "caixas" ? styles.navBtnActive : {}) }}
+              onClick={() => setTab("caixas")}>
+              Caixas
+            </button>
+            <button
               style={{ ...styles.navBtn, ...(tab === "acessorios" ? styles.navBtnActive : {}) }}
               onClick={() => setTab("acessorios")}>
               Acessórios
@@ -801,7 +877,24 @@ function App() {
       <main className="app-main" style={styles.main}>
         {tab === "calc" && <Calculator config={config} admin={admin} onAdicionarItem={adicionarItem} itensNoCarrinho={itens.length} />}
         {tab === "plastic" && <PlasticCalculator config={config} admin={admin} onAdicionarItem={adicionarItem} itensNoCarrinho={itens.length} />}
-        {tab === "acessorios" && <AcessoriosView config={config} onAdicionarItem={adicionarItem} />}
+        {tab === "acessorios" && (
+          <AcessoriosView
+            categorias={config.acessorios}
+            titulo="Acessórios"
+            subtitulo="Papel de seda, fita personalizada e adesivos personalizados. Escolha o item e a quantidade e adicione ao orçamento."
+            tipoCarrinho="acessorio"
+            onAdicionarItem={adicionarItem}
+          />
+        )}
+        {tab === "caixas" && (
+          <AcessoriosView
+            categorias={config.caixas}
+            titulo="Caixas"
+            subtitulo="Caixas personalizadas em papel 180g ou 240g: caixas para presente, sacola-caixa, caixa de joias e caixa gaveta."
+            tipoCarrinho="caixa"
+            onAdicionarItem={adicionarItem}
+          />
+        )}
         {admin && tab === "cotacao" && <QuotationHub config={config} onUpdate={updateConfig} />}
         {tab === "buscar" && <ModeloFinder config={config} onSelect={(code) => setTab("calc")} />}
         {admin && tab === "config" && <Settings config={config} onUpdate={updateConfig} onReset={resetConfig} />}
@@ -1233,6 +1326,7 @@ function GerarOrcamentoModal({ itens, config, onClose, onRemoverItem, onLimparCa
   const itensPapel = itens.filter((i) => i.tipo === "papel");
   const itensPlastico = itens.filter((i) => i.tipo === "plastico");
   const itensAcessorios = itens.filter((i) => i.tipo === "acessorio");
+  const itensCaixas = itens.filter((i) => i.tipo === "caixa");
   const subtotalGeral = itens.reduce((s, i) => s + (i.total || 0), 0);
   const unidadesGeral = itens.reduce((s, i) => s + (Number(i.qty) || 0), 0);
   const subFmt = subtotalGeral.toFixed(2).replace(".", ",");
@@ -1358,6 +1452,42 @@ function GerarOrcamentoModal({ itens, config, onClose, onRemoverItem, onLimparCa
       </table>
     ` : "";
 
+    // Linhas HTML para caixas
+    const linhasCaixas = itensCaixas.map((it) => {
+      const vUn = (it.precoUnit || 0).toFixed(2).replace(".", ",");
+      const vTot = (it.total || 0).toFixed(2).replace(".", ",");
+      return `<tr>
+        <td>${it.qty}</td>
+        <td>${it.categoriaNome || "—"}</td>
+        <td>${it.descricao || "—"}</td>
+        <td>${it.faixa || "—"}</td>
+        <td class="right">${vUn}</td>
+        <td class="right">${vTot}</td>
+      </tr>`;
+    }).join("");
+    const totalCaixas = itensCaixas.reduce((s, i) => s + (i.total || 0), 0);
+    const unCaixas = itensCaixas.reduce((s, i) => s + (Number(i.qty) || 0), 0);
+
+    const blocoCaixas = itensCaixas.length > 0 ? `
+      <div class="titulo-itens">ITENS DO PEDIDO - CAIXAS</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Qtd</th><th>Categoria</th><th>Descrição</th><th>Faixa</th>
+            <th class="right">Valor UN</th><th class="right">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${linhasCaixas}
+          <tr class="total-row">
+            <td>${unCaixas}</td>
+            <td colspan="4"></td>
+            <td class="right">${totalCaixas.toFixed(2).replace(".", ",")}</td>
+          </tr>
+        </tbody>
+      </table>
+    ` : "";
+
     return `<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -1446,6 +1576,7 @@ function GerarOrcamentoModal({ itens, config, onClose, onRemoverItem, onLimparCa
 
   ${blocoPapel}
   ${blocoPlastico}
+  ${blocoCaixas}
   ${blocoAcessorios}
 
   <div class="totais">
@@ -1743,6 +1874,49 @@ function GerarOrcamentoModal({ itens, config, onClose, onRemoverItem, onLimparCa
                         <td style={{ padding: 6, border: "1px solid #ddd" }}>{it.categoriaNome}</td>
                         <td style={{ padding: 6, border: "1px solid #ddd" }}>{it.cores}</td>
                         <td style={{ padding: 6, border: "1px solid #ddd" }}>{it.lados}</td>
+                        <td style={{ padding: 6, border: "1px solid #ddd", textAlign: "right" }}>
+                          {(it.precoUnit || 0).toFixed(2).replace(".", ",")}
+                        </td>
+                        <td style={{ padding: 6, border: "1px solid #ddd", textAlign: "right", fontWeight: 600 }}>
+                          {(it.total || 0).toFixed(2).replace(".", ",")}
+                        </td>
+                        <td style={{ padding: 6, border: "1px solid #ddd", textAlign: "center" }} className="orc-no-print">
+                          <button onClick={() => onRemoverItem(it.id)}
+                                  style={{ background: "transparent", border: "none", cursor: "pointer", color: palette.err, fontSize: 16 }}
+                                  title="Remover">×</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            )}
+
+            {/* Itens de caixas */}
+            {itensCaixas.length > 0 && (
+              <>
+                <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 6, color: palette.accent }}>
+                  CAIXAS
+                </div>
+                <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: 16, fontSize: 12 }}>
+                  <thead>
+                    <tr style={{ background: "#f5f5f5" }}>
+                      <th style={{ padding: 6, textAlign: "left", border: "1px solid #ddd" }}>Qtd</th>
+                      <th style={{ padding: 6, textAlign: "left", border: "1px solid #ddd" }}>Categoria</th>
+                      <th style={{ padding: 6, textAlign: "left", border: "1px solid #ddd" }}>Descrição</th>
+                      <th style={{ padding: 6, textAlign: "left", border: "1px solid #ddd" }}>Faixa</th>
+                      <th style={{ padding: 6, textAlign: "right", border: "1px solid #ddd" }}>UN</th>
+                      <th style={{ padding: 6, textAlign: "right", border: "1px solid #ddd" }}>Total</th>
+                      <th style={{ padding: 6, textAlign: "center", border: "1px solid #ddd", width: 30 }} className="orc-no-print"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {itensCaixas.map((it) => (
+                      <tr key={it.id}>
+                        <td style={{ padding: 6, border: "1px solid #ddd" }}>{it.qty}</td>
+                        <td style={{ padding: 6, border: "1px solid #ddd" }}>{it.categoriaNome}</td>
+                        <td style={{ padding: 6, border: "1px solid #ddd" }}>{it.descricao}</td>
+                        <td style={{ padding: 6, border: "1px solid #ddd" }}>{it.faixa}</td>
                         <td style={{ padding: 6, border: "1px solid #ddd", textAlign: "right" }}>
                           {(it.precoUnit || 0).toFixed(2).replace(".", ",")}
                         </td>
@@ -2302,20 +2476,18 @@ function ModeloFinder({ config, onSelect }) {
   );
 }
 
-// ---------- Aba de ACESSÓRIOS ----------
-// Papel de seda, fita personalizada, adesivos — produtos de revenda com preços
-// cadastrados manualmente em Configurações. Vendedor escolhe item e quantidade.
-function AcessoriosView({ config, onAdicionarItem }) {
-  const acessorios = config.acessorios || [];
+// ---------- Aba genérica para listagem de produtos simples com faixas de preço ----------
+// Usada por Acessórios (papel seda, fita, adesivos) E Caixas (presente, joias, etc).
+// O prop `tipoCarrinho` define sob qual tipo o item vai pro carrinho ("acessorio" ou "caixa").
+function AcessoriosView({ categorias, titulo, subtitulo, tipoCarrinho, onAdicionarItem }) {
+  const lista = categorias || [];
 
   return (
     <div className="app-card" style={styles.card}>
-      <h2 style={styles.cardTitle}>Acessórios</h2>
-      <p style={styles.subtle}>
-        Papel de seda, fita personalizada e adesivos personalizados. Escolha o item e a quantidade e adicione ao orçamento.
-      </p>
+      <h2 style={styles.cardTitle}>{titulo}</h2>
+      <p style={styles.subtle}>{subtitulo}</p>
 
-      {acessorios.map((cat) => (
+      {lista.map((cat) => (
         <div key={cat.id} style={{ marginTop: 28 }}>
           <h3 style={{ ...styles.sectionTitle, marginBottom: 10 }}>{cat.nome}</h3>
           {cat.observacoes && cat.observacoes.length > 0 && (
@@ -2341,6 +2513,7 @@ function AcessoriosView({ config, onAdicionarItem }) {
                 key={item.id}
                 cat={cat}
                 item={item}
+                tipoCarrinho={tipoCarrinho}
                 onAdicionar={onAdicionarItem}
               />
             ))}
@@ -2351,7 +2524,7 @@ function AcessoriosView({ config, onAdicionarItem }) {
   );
 }
 
-function AcessorioItem({ cat, item, onAdicionar }) {
+function AcessorioItem({ cat, item, tipoCarrinho = "acessorio", onAdicionar }) {
   // Pra modo "pacote": lista as faixas pré-definidas (botões)
   // Pra modo "unitario": campo de quantidade + preço calculado
   const [qty, setQty] = useState(String(item.faixas[0]?.min || 1));
@@ -2374,7 +2547,7 @@ function AcessorioItem({ cat, item, onAdicionar }) {
   const handleAdicionarFaixa = (faixa) => {
     const qtyDesejado = faixa.min;
     onAdicionar({
-      tipo: "acessorio",
+      tipo: tipoCarrinho,
       categoriaNome: cat.nome,
       descricao: item.descricao,
       modo: item.modo,
@@ -2390,7 +2563,7 @@ function AcessorioItem({ cat, item, onAdicionar }) {
   const handleAdicionarCustom = () => {
     if (qtyNum <= 0 || !faixaAplicada) return;
     onAdicionar({
-      tipo: "acessorio",
+      tipo: tipoCarrinho,
       categoriaNome: cat.nome,
       descricao: item.descricao,
       modo: item.modo,
@@ -3355,6 +3528,163 @@ function PaperQuotation({ config, onUpdate }) {
 
 // ---------- Configurações ----------
 
+// Editor genérico para listas de categorias/itens/faixas
+// (compartilhado entre Acessórios e Caixas, que têm a mesma estrutura)
+function ConfigItensEditor({ configKey, draft, setDraft }) {
+  const lista = draft[configKey] || [];
+  const atualizarLista = (novas) => setDraft({ ...draft, [configKey]: novas });
+
+  return (
+    <>
+      {lista.map((cat, catIdx) => (
+        <details key={cat.id} style={styles.detInner}>
+          <summary style={styles.detSummaryInner}>
+            {cat.nome} ({cat.itens.length} {cat.itens.length === 1 ? "item" : "itens"})
+          </summary>
+          <div style={styles.detInnerBody}>
+            <Field label="Nome da categoria" small>
+              <input style={styles.input} value={cat.nome}
+                     onChange={(e) => {
+                       const novas = [...lista];
+                       novas[catIdx] = { ...novas[catIdx], nome: e.target.value };
+                       atualizarLista(novas);
+                     }} />
+            </Field>
+            <Field label="Observações (uma por linha)" small>
+              <textarea style={{ ...styles.input, minHeight: 60, fontFamily: "inherit" }}
+                        value={(cat.observacoes || []).join("\n")}
+                        onChange={(e) => {
+                          const novas = [...lista];
+                          novas[catIdx] = { ...novas[catIdx], observacoes: e.target.value.split("\n").filter(l => l.trim()) };
+                          atualizarLista(novas);
+                        }} />
+            </Field>
+
+            {cat.itens.map((item, itemIdx) => (
+              <div key={item.id} style={{
+                marginTop: 14, padding: 14, border: `1px solid ${palette.rule}`,
+                borderRadius: 6, background: palette.paper,
+              }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                  <strong style={{ fontSize: 13 }}>Item #{itemIdx + 1}</strong>
+                  <button style={styles.btnDel}
+                          onClick={() => {
+                            const novas = [...lista];
+                            novas[catIdx] = {
+                              ...novas[catIdx],
+                              itens: novas[catIdx].itens.filter((_, i) => i !== itemIdx),
+                            };
+                            atualizarLista(novas);
+                          }}>× Remover item</button>
+                </div>
+
+                <Field label="Descrição" small>
+                  <input style={styles.input} value={item.descricao}
+                         onChange={(e) => {
+                           const novas = [...lista];
+                           novas[catIdx].itens[itemIdx] = { ...item, descricao: e.target.value };
+                           atualizarLista(novas);
+                         }} />
+                </Field>
+
+                <Field label="Modo de cobrança" small>
+                  <select style={styles.input} value={item.modo}
+                          onChange={(e) => {
+                            const novas = [...lista];
+                            novas[catIdx].itens[itemIdx] = { ...item, modo: e.target.value };
+                            atualizarLista(novas);
+                          }}>
+                    <option value="pacote">Pacote fechado (preço total por quantidade)</option>
+                    <option value="unitario">Unitário (preço por unidade/rolo)</option>
+                  </select>
+                </Field>
+
+                <div style={{ marginTop: 10 }}>
+                  <strong style={{ fontSize: 12, color: palette.inkSoft }}>FAIXAS DE PREÇO:</strong>
+                  <table style={styles.editTable}>
+                    <thead>
+                      <tr>
+                        <th style={styles.thLeft}>Rótulo</th>
+                        <th style={styles.thLeft}>Mín. qty</th>
+                        <th style={styles.thLeft}>{item.modo === "unitario" ? "Preço/un" : "Preço total"}</th>
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {item.faixas.map((f, fi) => (
+                        <tr key={fi}>
+                          <td><input style={styles.input} value={f.label}
+                                     onChange={(e) => {
+                                       const novas = [...lista];
+                                       novas[catIdx].itens[itemIdx].faixas[fi] = { ...f, label: e.target.value };
+                                       atualizarLista(novas);
+                                     }} /></td>
+                          <td><input type="number" style={styles.input} value={f.min}
+                                     onChange={(e) => {
+                                       const novas = [...lista];
+                                       novas[catIdx].itens[itemIdx].faixas[fi] = { ...f, min: Number(e.target.value) || 0 };
+                                       atualizarLista(novas);
+                                     }} /></td>
+                          <td><input type="number" step="0.01" style={styles.input}
+                                     value={item.modo === "unitario" ? (f.precoUnit ?? 0) : (f.preco ?? 0)}
+                                     onChange={(e) => {
+                                       const novas = [...lista];
+                                       const novof = { ...f };
+                                       if (item.modo === "unitario") novof.precoUnit = Number(e.target.value) || 0;
+                                       else novof.preco = Number(e.target.value) || 0;
+                                       novas[catIdx].itens[itemIdx].faixas[fi] = novof;
+                                       atualizarLista(novas);
+                                     }} /></td>
+                          <td><button style={styles.btnDel}
+                                      onClick={() => {
+                                        const novas = [...lista];
+                                        novas[catIdx].itens[itemIdx].faixas = novas[catIdx].itens[itemIdx].faixas.filter((_, i) => i !== fi);
+                                        atualizarLista(novas);
+                                      }}>×</button></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <button style={styles.btnGhost}
+                          onClick={() => {
+                            const novas = [...lista];
+                            const nova_faixa = item.modo === "unitario"
+                              ? { label: "Nova faixa", min: 1, precoUnit: 0 }
+                              : { label: "Nova faixa", min: 100, preco: 0 };
+                            novas[catIdx].itens[itemIdx].faixas = [...novas[catIdx].itens[itemIdx].faixas, nova_faixa];
+                            atualizarLista(novas);
+                          }}>+ Adicionar faixa</button>
+                </div>
+              </div>
+            ))}
+
+            <button style={styles.btnGhost}
+                    onClick={() => {
+                      const novas = [...lista];
+                      novas[catIdx].itens = [...novas[catIdx].itens, {
+                        id: `item_${Date.now()}`,
+                        descricao: "Novo item",
+                        modo: "pacote",
+                        faixas: [{ label: "100 un", min: 100, preco: 0 }],
+                      }];
+                      atualizarLista(novas);
+                    }}>+ Adicionar item</button>
+          </div>
+        </details>
+      ))}
+      <button style={styles.btnGhost}
+              onClick={() => {
+                atualizarLista([...lista, {
+                  id: `cat_${Date.now()}`,
+                  nome: "Nova categoria",
+                  observacoes: [],
+                  itens: [],
+                }]);
+              }}>+ Adicionar categoria</button>
+    </>
+  );
+}
+
 function Settings({ config, onUpdate, onReset }) {
   const [draft, setDraft] = useState(config);
   const dirty = JSON.stringify(draft) !== JSON.stringify(config);
@@ -3730,151 +4060,18 @@ function Settings({ config, onUpdate, onReset }) {
           <p style={styles.helpText}>
             Produtos de revenda com preços manuais. Cada categoria tem itens, e cada item tem faixas de preço (<strong>pacote fechado</strong> = preço final por quantidade pré-definida; <strong>unitário</strong> = preço por unidade/rolo, cobrado conforme a quantidade comprada).
           </p>
-          {(draft.acessorios || []).map((cat, catIdx) => (
-            <details key={cat.id} style={styles.detInner}>
-              <summary style={styles.detSummaryInner}>
-                {cat.nome} ({cat.itens.length} {cat.itens.length === 1 ? "item" : "itens"})
-              </summary>
-              <div style={styles.detInnerBody}>
-                <Field label="Nome da categoria" small>
-                  <input style={styles.input} value={cat.nome}
-                         onChange={(e) => {
-                           const novas = [...draft.acessorios];
-                           novas[catIdx] = { ...novas[catIdx], nome: e.target.value };
-                           setDraft({ ...draft, acessorios: novas });
-                         }} />
-                </Field>
-                <Field label="Observações (uma por linha)" small>
-                  <textarea style={{ ...styles.input, minHeight: 60, fontFamily: "inherit" }}
-                            value={(cat.observacoes || []).join("\n")}
-                            onChange={(e) => {
-                              const novas = [...draft.acessorios];
-                              novas[catIdx] = { ...novas[catIdx], observacoes: e.target.value.split("\n").filter(l => l.trim()) };
-                              setDraft({ ...draft, acessorios: novas });
-                            }} />
-                </Field>
+          <ConfigItensEditor configKey="acessorios" draft={draft} setDraft={setDraft} />
+        </div>
+      </details>
 
-                {cat.itens.map((item, itemIdx) => (
-                  <div key={item.id} style={{
-                    marginTop: 14, padding: 14, border: `1px solid ${palette.rule}`,
-                    borderRadius: 6, background: palette.paper,
-                  }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                      <strong style={{ fontSize: 13 }}>Item #{itemIdx + 1}</strong>
-                      <button style={styles.btnDel}
-                              onClick={() => {
-                                const novas = [...draft.acessorios];
-                                novas[catIdx] = {
-                                  ...novas[catIdx],
-                                  itens: novas[catIdx].itens.filter((_, i) => i !== itemIdx),
-                                };
-                                setDraft({ ...draft, acessorios: novas });
-                              }}>× Remover item</button>
-                    </div>
-
-                    <Field label="Descrição" small>
-                      <input style={styles.input} value={item.descricao}
-                             onChange={(e) => {
-                               const novas = [...draft.acessorios];
-                               novas[catIdx].itens[itemIdx] = { ...item, descricao: e.target.value };
-                               setDraft({ ...draft, acessorios: novas });
-                             }} />
-                    </Field>
-
-                    <Field label="Modo de cobrança" small>
-                      <select style={styles.input} value={item.modo}
-                              onChange={(e) => {
-                                const novas = [...draft.acessorios];
-                                novas[catIdx].itens[itemIdx] = { ...item, modo: e.target.value };
-                                setDraft({ ...draft, acessorios: novas });
-                              }}>
-                        <option value="pacote">Pacote fechado (preço total por quantidade)</option>
-                        <option value="unitario">Unitário (preço por unidade/rolo)</option>
-                      </select>
-                    </Field>
-
-                    <div style={{ marginTop: 10 }}>
-                      <strong style={{ fontSize: 12, color: palette.inkSoft }}>FAIXAS DE PREÇO:</strong>
-                      <table style={styles.editTable}>
-                        <thead>
-                          <tr>
-                            <th style={styles.thLeft}>Rótulo</th>
-                            <th style={styles.thLeft}>Mín. qty</th>
-                            <th style={styles.thLeft}>{item.modo === "unitario" ? "Preço/un" : "Preço total"}</th>
-                            <th></th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {item.faixas.map((f, fi) => (
-                            <tr key={fi}>
-                              <td><input style={styles.input} value={f.label}
-                                         onChange={(e) => {
-                                           const novas = [...draft.acessorios];
-                                           novas[catIdx].itens[itemIdx].faixas[fi] = { ...f, label: e.target.value };
-                                           setDraft({ ...draft, acessorios: novas });
-                                         }} /></td>
-                              <td><input type="number" style={styles.input} value={f.min}
-                                         onChange={(e) => {
-                                           const novas = [...draft.acessorios];
-                                           novas[catIdx].itens[itemIdx].faixas[fi] = { ...f, min: Number(e.target.value) || 0 };
-                                           setDraft({ ...draft, acessorios: novas });
-                                         }} /></td>
-                              <td><input type="number" step="0.01" style={styles.input}
-                                         value={item.modo === "unitario" ? (f.precoUnit ?? 0) : (f.preco ?? 0)}
-                                         onChange={(e) => {
-                                           const novas = [...draft.acessorios];
-                                           const novof = { ...f };
-                                           if (item.modo === "unitario") novof.precoUnit = Number(e.target.value) || 0;
-                                           else novof.preco = Number(e.target.value) || 0;
-                                           novas[catIdx].itens[itemIdx].faixas[fi] = novof;
-                                           setDraft({ ...draft, acessorios: novas });
-                                         }} /></td>
-                              <td><button style={styles.btnDel}
-                                          onClick={() => {
-                                            const novas = [...draft.acessorios];
-                                            novas[catIdx].itens[itemIdx].faixas = novas[catIdx].itens[itemIdx].faixas.filter((_, i) => i !== fi);
-                                            setDraft({ ...draft, acessorios: novas });
-                                          }}>×</button></td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                      <button style={styles.btnGhost}
-                              onClick={() => {
-                                const novas = [...draft.acessorios];
-                                const nova_faixa = item.modo === "unitario"
-                                  ? { label: "Nova faixa", min: 1, precoUnit: 0 }
-                                  : { label: "Nova faixa", min: 100, preco: 0 };
-                                novas[catIdx].itens[itemIdx].faixas = [...novas[catIdx].itens[itemIdx].faixas, nova_faixa];
-                                setDraft({ ...draft, acessorios: novas });
-                              }}>+ Adicionar faixa</button>
-                    </div>
-                  </div>
-                ))}
-
-                <button style={styles.btnGhost}
-                        onClick={() => {
-                          const novas = [...draft.acessorios];
-                          novas[catIdx].itens = [...novas[catIdx].itens, {
-                            id: `item_${Date.now()}`,
-                            descricao: "Novo item",
-                            modo: "pacote",
-                            faixas: [{ label: "100 un", min: 100, preco: 0 }],
-                          }];
-                          setDraft({ ...draft, acessorios: novas });
-                        }}>+ Adicionar item</button>
-              </div>
-            </details>
-          ))}
-          <button style={styles.btnGhost}
-                  onClick={() => {
-                    setDraft({ ...draft, acessorios: [...(draft.acessorios || []), {
-                      id: `cat_${Date.now()}`,
-                      nome: "Nova categoria",
-                      observacoes: [],
-                      itens: [],
-                    }]});
-                  }}>+ Adicionar categoria</button>
+      {/* Caixas */}
+      <details style={styles.det}>
+        <summary style={styles.detSummary}>Caixas (presente, joias, gaveta, sacola-caixa)</summary>
+        <div style={styles.detBody}>
+          <p style={styles.helpText}>
+            Caixas personalizadas em papel 180g ou 240g. Mesma estrutura dos acessórios — categoria → item → faixas de preço. Cadastre aqui os preços por unidade de cada modelo.
+          </p>
+          <ConfigItensEditor configKey="caixas" draft={draft} setDraft={setDraft} />
         </div>
       </details>
 
