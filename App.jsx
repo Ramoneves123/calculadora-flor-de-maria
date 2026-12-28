@@ -53,19 +53,20 @@ const LOGO_COLORIDA_DATA_URL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAr
 
 // Papéis: cada um tem preço da folha 66x96 (padrão) e folha 64x88 (aproveitamento)
 const PAPEIS_BASE = [
-  // [id, nome, folha66, folha64]
-  ["offset_120", "Offset 120g",       0.96, 0.67],
-  ["offset_150", "Offset 150g",       1.01, 0.92],
-  ["offset_180", "Offset 180g",       1.25, 1.11],
-  ["offset_240", "Offset 240g",       1.65, 1.48],
-  ["kraft_110",  "Kraft 110g",        0.49, 0.44],
-  ["kraft_140",  "Kraft 140g",        0.62, 0.55],
-  ["kraft_180",  "Kraft 180g",        0.80, 0.71],
-  ["kraft_200",  "Kraft 200g",        0.89, 0.79],
-  ["eco_120",    "Ecomillenium 120g", 0.72, 0.64],
-  ["eco_150",    "Ecomillenium 150g", 0.86, 0.79],
-  ["eco_180",    "Ecomillenium 180g", 1.03, 0.95],
-  ["eco_240",    "Ecomillenium 240g", 1.39, 1.28],
+  // [id, nome, folha66, folha64, folha76]
+  // folha76 começa em 0 — Ramon preenche em Configurações conforme tiver os custos
+  ["offset_120", "Offset 120g",       0.96, 0.67, 0],
+  ["offset_150", "Offset 150g",       1.01, 0.92, 0],
+  ["offset_180", "Offset 180g",       1.25, 1.11, 0],
+  ["offset_240", "Offset 240g",       1.65, 1.48, 0],
+  ["kraft_110",  "Kraft 110g",        0.49, 0.44, 0],
+  ["kraft_140",  "Kraft 140g",        0.62, 0.55, 0],
+  ["kraft_180",  "Kraft 180g",        0.80, 0.71, 0],
+  ["kraft_200",  "Kraft 200g",        0.89, 0.79, 0],
+  ["eco_120",    "Ecomillenium 120g", 0.72, 0.64, 0],
+  ["eco_150",    "Ecomillenium 150g", 0.86, 0.79, 0],
+  ["eco_180",    "Ecomillenium 180g", 1.03, 0.95, 0],
+  ["eco_240",    "Ecomillenium 240g", 1.39, 1.28, 0],
 ];
 
 // Alças: cada uma tem `custo` (R$ por sacola, com markup já aplicado se for o caso).
@@ -213,6 +214,13 @@ const ACESSORIOS_BASE = [
 // ---------- CAIXAS (personalizadas, sacola-caixa, bolsinhas) ----------
 // Mesma estrutura dos Acessórios, mas separada em aba própria.
 // Produzidas em papel 180g ou 240g para maior firmeza.
+// Caixas usam a MESMA lógica de cálculo das sacolas de papel:
+//   papel + impressão + cola (opcional) + chapa × markup + extras (laminação, verniz, hot)
+// Diferenças por modelo:
+//   - tipoFolha: qual tamanho de folha é usado ("66x96" | "64x88" | "76x112")
+//   - unidadesPorFolha: quantas caixas saem de uma folha (Ramon preenche em Config)
+//   - usaCola: true só pra caixas montadas por cola (ex: gaveta). Caixas de encaixe = false.
+//   - markupProprio / tiragemMinChapa: mesmo padrão das sacolas (opcionais)
 const CAIXAS_BASE = [
   {
     id: "caixas_presente",
@@ -221,32 +229,28 @@ const CAIXAS_BASE = [
       "Produção em papel 180g ou 240g (maior firmeza)",
       "Personalização: cor do papel + impressão do desejo do cliente",
       "Impressão em hot stamping (dourado, prata, rosê, preto) ou offset",
-      "Preço por unidade — digite a quantidade desejada",
+      "Montagem por encaixe (sem cola)",
     ],
     itens: [
       {
         id: "caixa_tampa_g",
         descricao: "Caixa c/ Tampa G — 27,5 × 39,5 × 11 cm (lar × comp × alt)",
-        modo: "unitario",
-        faixas: [
-          { label: "Por unidade", min: 1, precoUnit: 0 },
-        ],
+        icone: "caixa_tampa",
+        tipoFolha: "76x112",
+        unidadesPorFolha: 1,
+        usaCola: false,
+        markupProprio: null,
+        tiragemMinChapa: null,
       },
       {
         id: "caixa_tampa_p",
         descricao: "Caixa c/ Tampa P — 15 × 20 × 06 cm (lar × comp × alt)",
-        modo: "unitario",
-        faixas: [
-          { label: "Por unidade", min: 1, precoUnit: 0 },
-        ],
-      },
-      {
-        id: "sacola_caixa",
-        descricao: "Sacola-caixa — dimensões a definir",
-        modo: "unitario",
-        faixas: [
-          { label: "Por unidade", min: 1, precoUnit: 0 },
-        ],
+        icone: "caixa_tampa",
+        tipoFolha: "66x96",
+        unidadesPorFolha: 1,
+        usaCola: false,
+        markupProprio: null,
+        tiragemMinChapa: null,
       },
     ],
   },
@@ -257,24 +261,28 @@ const CAIXAS_BASE = [
       "Produção em papel 180g ou 240g (maior firmeza)",
       "Personalização: cor do papel + impressão do desejo do cliente",
       "Impressão em hot stamping (dourado, prata, rosê, preto)",
-      "Preço por unidade — digite a quantidade desejada",
+      "Caixa Gaveta é montada com cola hotmelt; Caixa de Joias é de encaixe",
     ],
     itens: [
       {
         id: "caixa_gaveta",
         descricao: "Caixa Gaveta — 11,5 × 14,5 × 05 cm (lar × comp × alt)",
-        modo: "unitario",
-        faixas: [
-          { label: "Por unidade", min: 1, precoUnit: 0 },
-        ],
+        icone: "gaveta",
+        tipoFolha: "66x96",
+        unidadesPorFolha: 1,
+        usaCola: true, // ÚNICA caixa com cola
+        markupProprio: null,
+        tiragemMinChapa: null,
       },
       {
         id: "caixa_joias",
         descricao: "Caixa de Joias — 10 × 10 × 04 cm (lar × comp × alt)",
-        modo: "unitario",
-        faixas: [
-          { label: "Por unidade", min: 1, precoUnit: 0 },
-        ],
+        icone: "joias",
+        tipoFolha: "66x96",
+        unidadesPorFolha: 1,
+        usaCola: false,
+        markupProprio: null,
+        tiragemMinChapa: null,
       },
     ],
   },
@@ -469,7 +477,7 @@ const CONFIG_PADRAO = {
   })),
   acessorios: JSON.parse(JSON.stringify(ACESSORIOS_BASE)),
   caixas: JSON.parse(JSON.stringify(CAIXAS_BASE)),
-  papeis: PAPEIS_BASE.map(([id, nome, f66, f64]) => ({ id, nome, folha66: f66, folha64: f64, preco: f66 })),
+  papeis: PAPEIS_BASE.map(([id, nome, f66, f64, f76]) => ({ id, nome, folha66: f66, folha64: f64, folha76: f76 || 0, preco: f66 })),
   alcas: ALCAS_BASE.map(([id, nome, custo, precoMilheiro]) => ({ id, nome, custo, precoMilheiro })),
   laminacao: { ...LAMINACAO_BASE },
   hotChapaFaixas: [...HOT_CHAPA_FAIXAS_BASE],
@@ -500,7 +508,7 @@ const CONFIG_PADRAO = {
 // PERSISTÊNCIA
 // =====================================================================
 
-const STORAGE_KEY = "calc_sacolas_papel_v30";
+const STORAGE_KEY = "calc_sacolas_papel_v34";
 
 async function loadConfig() {
   try {
@@ -755,6 +763,135 @@ function calcOrcamento(input, config) {
 }
 
 // =====================================================================
+// CÁLCULO DE ORÇAMENTO DE CAIXAS
+// =====================================================================
+// Reusa a lógica das sacolas (papel+impressão+cola+chapa × markup, extras somam direto),
+// mas com algumas particularidades:
+//   - Folha pode ser 66x96, 64x88 ou 76x112 (campo tipoFolha do modelo)
+//   - unidadesPorFolha substitui sacolasPorFolha
+//   - Cola é opcional (só caixa gaveta tem; resto é encaixe)
+//   - Sem alça
+function calcOrcamentoCaixa(input, config) {
+  const {
+    categoriaId, itemId, paperId, qty, coresLogomarca,
+    usaLaminacao, usaVerniz, usaHotStamp,
+    hotLarg, hotAlt,
+    markup, desconto,
+  } = input;
+
+  const categoria = (config.caixas || []).find((c) => c.id === categoriaId);
+  const item = categoria?.itens.find((i) => i.id === itemId);
+  const papel = config.papeis.find((p) => p.id === paperId);
+
+  if (!categoria || !item || !papel) {
+    return { erro: "Configuração incompleta" };
+  }
+  if (!qty || qty < 1) {
+    return { erro: "Informe a quantidade" };
+  }
+
+  // 1) Papel + impressão por caixa
+  //    Pega o custo da folha de acordo com o tipoFolha do modelo.
+  //    Se o campo da folha estiver zerado (ex: folha76 ainda não cadastrado), avisa.
+  const unidPorFolha = Number(item.unidadesPorFolha) || 1;
+  let precoFolha = 0;
+  let folhaLabel = item.tipoFolha || "66x96";
+  if (folhaLabel === "64x88") precoFolha = papel.folha64 ?? 0;
+  else if (folhaLabel === "76x112") precoFolha = papel.folha76 ?? 0;
+  else precoFolha = papel.folha66 ?? papel.preco ?? 0;
+
+  const consumoPapelCaixa = precoFolha / unidPorFolha;
+  const impressaoCaixa = config.impressaoPorFolha / unidPorFolha;
+  const custoPapelImpressao = consumoPapelCaixa + impressaoCaixa;
+
+  // 2) Cola (só pra caixas montadas por cola)
+  const custoCola = item.usaCola ? config.colaPorSacola : 0;
+
+  // 3) Chapas offset (mesma regra das sacolas)
+  const numChapas = Math.max(1, coresLogomarca || 1);
+  const chapasExtras = numChapas - 1;
+  const qtyParaChapa = item.tiragemMinChapa
+    ? Math.min(qty, item.tiragemMinChapa)
+    : qty;
+  const custoChapa = config.custoChapaUnitario / qtyParaChapa;
+  const custoChapasExtras = (chapasExtras * config.custoChapaUnitario) / qtyParaChapa;
+
+  // 4) Laminação (usa a mesma tabela por modelo das sacolas, mas por código da caixa).
+  //    Se o modelo da caixa não tiver preço de laminação cadastrado, usa o campo
+  //    opcional config.laminacaoCaixaPadrao, se existir; caso contrário avisa.
+  const lamUnit = config.laminacao[item.id] != null
+    ? config.laminacao[item.id]
+    : (config.laminacaoCaixaPadrao ?? null);
+  const custoLaminacao = (usaLaminacao && lamUnit != null) ? lamUnit : 0;
+  const laminacaoIndisponivel = usaLaminacao && lamUnit == null;
+
+  // 5) Verniz
+  const custoVerniz = usaVerniz ? config.vernizPorSacola : 0;
+
+  // 6) Hot stamping (igualzinho às sacolas — calcChapa + calcFilmePorSacola + markup)
+  let chapaInfo = { area: 0, custo: 0 };
+  let filmeInfo = { areaArte: 0, custo: 0 };
+  let hotChapaCustoBase = 0;
+  let hotFilmeCustoBase = 0;
+  let hotChapaPorCaixa = 0;
+  let hotFilmePorCaixa = 0;
+  const hotMarkup = Number(config.hotStampMarkup) || 1;
+  if (usaHotStamp) {
+    chapaInfo = calcChapa(hotLarg, hotAlt, config);
+    filmeInfo = calcFilmePorSacola(hotLarg, hotAlt, config);
+    hotChapaCustoBase = chapaInfo.custo / qty;
+    hotFilmeCustoBase = filmeInfo.custo;
+    hotChapaPorCaixa = hotChapaCustoBase * hotMarkup;
+    hotFilmePorCaixa = hotFilmeCustoBase * hotMarkup;
+  }
+
+  // Fórmula final (mesma das sacolas):
+  //   Papel + Impressão + Cola + Chapa → × markup
+  //   Chapas extras, Laminação, Verniz, Hot stamping → somam direto (sem markup)
+  const custoInsumosProducao = custoPapelImpressao + custoCola + custoChapa;
+  const markupEfetivo = item.markupProprio != null ? item.markupProprio : markup;
+  const precoInsumosProducao = custoInsumosProducao * markupEfetivo;
+  const somaExtras = custoLaminacao + custoVerniz + hotChapaPorCaixa + hotFilmePorCaixa + custoChapasExtras;
+
+  const custoUnitarioTotal = custoInsumosProducao + somaExtras;
+  const precoVendaUnit = precoInsumosProducao + somaExtras;
+  const precoVendaUnitComDesconto = precoVendaUnit * (1 - desconto);
+  const totalCusto = custoUnitarioTotal * qty;
+  const totalVenda = precoVendaUnitComDesconto * qty;
+  const totalLucro = totalVenda - totalCusto;
+
+  return {
+    categoria, item, papel, qty, folhaLabel, unidPorFolha,
+    componentes: {
+      papelImpressao: custoPapelImpressao,
+      cola: custoCola,
+      chapaAmortizada: custoChapa,
+      chapasExtras: custoChapasExtras,
+      laminacao: custoLaminacao,
+      verniz: custoVerniz,
+      hotChapa: hotChapaPorCaixa,
+      hotFilme: hotFilmePorCaixa,
+    },
+    calculo: {
+      custoInsumosProducao,
+      precoInsumosProducao,
+      somaExtras,
+      markupEfetivo,
+      qtyParaChapa,
+    },
+    extras: { chapaInfo, filmeInfo, laminacaoIndisponivel, numChapas, chapasExtras, consumoPapelCaixa, impressaoCaixa, hotChapaCustoBase, hotFilmeCustoBase, hotMarkup, precoFolhaUsada: precoFolha },
+    custoUnitarioTotal,
+    precoVendaUnit,
+    precoVendaUnitComDesconto,
+    totalCusto,
+    totalVenda,
+    totalLucro,
+    markup,
+    desconto,
+  };
+}
+
+// =====================================================================
 // COMPONENTES UI
 // =====================================================================
 
@@ -886,15 +1023,7 @@ function App() {
             onAdicionarItem={adicionarItem}
           />
         )}
-        {tab === "caixas" && (
-          <AcessoriosView
-            categorias={config.caixas}
-            titulo="Caixas"
-            subtitulo="Caixas personalizadas em papel 180g ou 240g: caixas para presente, sacola-caixa, caixa de joias e caixa gaveta."
-            tipoCarrinho="caixa"
-            onAdicionarItem={adicionarItem}
-          />
-        )}
+        {tab === "caixas" && <CaixasCalculator config={config} admin={admin} onAdicionarItem={adicionarItem} />}
         {admin && tab === "cotacao" && <QuotationHub config={config} onUpdate={updateConfig} />}
         {tab === "buscar" && <ModeloFinder config={config} onSelect={(code) => setTab("calc")} />}
         {admin && tab === "config" && <Settings config={config} onUpdate={updateConfig} onReset={resetConfig} />}
@@ -2479,6 +2608,472 @@ function ModeloFinder({ config, onSelect }) {
 // ---------- Aba genérica para listagem de produtos simples com faixas de preço ----------
 // Usada por Acessórios (papel seda, fita, adesivos) E Caixas (presente, joias, etc).
 // O prop `tipoCarrinho` define sob qual tipo o item vai pro carrinho ("acessorio" ou "caixa").
+// Desenho SVG simples das caixas (visualização só pra vendedores — não entra no PDF).
+// Tipos: "caixa_tampa", "sacola_caixa", "gaveta", "joias"
+function CaixaSVG({ tipo, size = 80 }) {
+  const cor1 = "#8B111C"; // vinho
+  const cor2 = "#FFFFFF"; // branco (frente)
+  const cor3 = "#EDE5DE"; // sombra lateral
+  const cor4 = "#C9BFB5"; // topo escuro
+  const dourado = "#D4AF37";
+  const ribbon = "#C8102E"; // fita vermelha
+
+  if (tipo === "caixa_tampa") {
+    // Caixa retangular com tampa suspensa (vista 3/4)
+    return (
+      <svg width={size} height={size} viewBox="0 0 80 80" style={{ display: "block" }}>
+        {/* Base da caixa */}
+        <polygon points="14,38 54,38 64,32 24,32" fill={cor4} stroke={cor1} strokeWidth="0.8" strokeLinejoin="round" />
+        <polygon points="54,38 64,32 64,60 54,66" fill={cor3} stroke={cor1} strokeWidth="0.8" strokeLinejoin="round" />
+        <rect x="14" y="38" width="40" height="28" fill={cor2} stroke={cor1} strokeWidth="0.9" />
+        {/* Logo central ilustrativo */}
+        <circle cx="34" cy="52" r="4" fill={dourado} opacity="0.7" />
+        {/* Tampa levemente suspensa */}
+        <polygon points="12,24 52,24 62,18 22,18" fill={cor1} stroke={cor1} strokeWidth="0.8" strokeLinejoin="round" />
+        <polygon points="52,24 62,18 62,28 52,34" fill={cor1} stroke={cor1} strokeWidth="0.8" strokeLinejoin="round" opacity="0.85" />
+        <rect x="12" y="24" width="40" height="10" fill={cor1} stroke={cor1} strokeWidth="0.9" />
+      </svg>
+    );
+  }
+
+  if (tipo === "sacola_caixa") {
+    // Caixa achatada com alças de fita no topo (vista frontal + lateral fina)
+    return (
+      <svg width={size} height={size} viewBox="0 0 80 80" style={{ display: "block" }}>
+        {/* Alças */}
+        <path d="M 22 24 Q 25 10 32 24" fill="none" stroke={dourado} strokeWidth="1.5" strokeLinecap="round" />
+        <path d="M 48 24 Q 51 10 58 24" fill="none" stroke={dourado} strokeWidth="1.5" strokeLinecap="round" />
+        {/* Lateral fina (profundidade pequena) */}
+        <polygon points="60,24 68,20 68,62 60,66" fill={cor3} stroke={cor1} strokeWidth="0.8" strokeLinejoin="round" />
+        {/* Topo */}
+        <polygon points="18,24 60,24 68,20 26,20" fill={cor4} stroke={cor1} strokeWidth="0.8" strokeLinejoin="round" />
+        {/* Face frontal (achatada, mais larga que alta no estilo "sacola fina") */}
+        <rect x="18" y="24" width="42" height="42" fill="#0F6B4A" stroke={cor1} strokeWidth="0.9" />
+        {/* Logo dourado */}
+        <text x="39" y="50" textAnchor="middle" fontSize="8" fontWeight="700" fill={cor2} fontFamily="Arial">LOGO</text>
+      </svg>
+    );
+  }
+
+  if (tipo === "gaveta") {
+    // Caixa com gaveta deslizando pra fora (vista 3/4)
+    return (
+      <svg width={size} height={size} viewBox="0 0 80 80" style={{ display: "block" }}>
+        {/* Caixa externa (invólucro) */}
+        <polygon points="18,30 52,30 60,24 26,24" fill={cor4} stroke={cor1} strokeWidth="0.8" strokeLinejoin="round" />
+        <polygon points="52,30 60,24 60,58 52,64" fill={cor3} stroke={cor1} strokeWidth="0.8" strokeLinejoin="round" />
+        <rect x="18" y="30" width="34" height="34" fill={cor2} stroke={cor1} strokeWidth="0.9" />
+        {/* Gaveta deslizando pra direita */}
+        <polygon points="52,34 68,34 72,30 56,30" fill={cor4} stroke={cor1} strokeWidth="0.6" opacity="0.7" strokeLinejoin="round" />
+        <rect x="52" y="34" width="16" height="22" fill={cor1} stroke={cor1} strokeWidth="0.8" opacity="0.95" />
+        {/* Puxador (ponto dourado) */}
+        <circle cx="66" cy="45" r="1.5" fill={dourado} />
+        {/* Linha indicando movimento */}
+        <line x1="50" y1="40" x2="50" y2="60" stroke={cor1} strokeWidth="0.3" strokeDasharray="1,1" opacity="0.4" />
+      </svg>
+    );
+  }
+
+  if (tipo === "joias") {
+    // Caixa pequena quadrada tipo "caixa de joia" com laço no topo
+    return (
+      <svg width={size} height={size} viewBox="0 0 80 80" style={{ display: "block" }}>
+        {/* Topo */}
+        <polygon points="22,32 54,32 60,26 28,26" fill={cor4} stroke={cor1} strokeWidth="0.8" strokeLinejoin="round" />
+        {/* Lateral */}
+        <polygon points="54,32 60,26 60,56 54,62" fill={cor3} stroke={cor1} strokeWidth="0.8" strokeLinejoin="round" />
+        {/* Face frontal (quadrada) */}
+        <rect x="22" y="32" width="32" height="30" fill="#4A2818" stroke={cor1} strokeWidth="0.9" />
+        {/* Logo dourado centralizado */}
+        <text x="38" y="50" textAnchor="middle" fontSize="7" fontWeight="700" fill={dourado} fontFamily="Georgia, serif">JJ</text>
+        {/* Fita horizontal dourada */}
+        <rect x="36" y="32" width="4" height="30" fill={dourado} opacity="0.6" />
+        <rect x="22" y="44" width="32" height="3" fill={dourado} opacity="0.6" />
+        {/* Laço no topo */}
+        <path d="M 35 32 Q 32 26 36 28 Q 40 26 37 32" fill={dourado} opacity="0.8" stroke={cor1} strokeWidth="0.3" />
+      </svg>
+    );
+  }
+
+  return null;
+}
+
+// Calculadora de Caixas — mesma estrutura visual e lógica da Sacola de Papel.
+// Usa calcOrcamentoCaixa (papel+impressão+cola×markup + extras) com dados de
+// unidadesPorFolha e tipoFolha cadastrados em Configurações.
+function CaixasCalculator({ config, admin, onAdicionarItem }) {
+  const categorias = config.caixas || [];
+  const primeiraCat = categorias[0];
+  const primeiroItem = primeiraCat?.itens?.[0];
+
+  const [catId, setCatId] = useState(primeiraCat?.id || "");
+  const [itemId, setItemId] = useState(primeiroItem?.id || "");
+  const [paperId, setPaperId] = useState(config.papeis.find(p => p.id === "offset_240")?.id || config.papeis[2]?.id);
+  const [qty, setQty] = useState("100");
+  const [coresLogomarca, setCoresLogomarca] = useState("1");
+  const [usaLaminacao, setUsaLaminacao] = useState(false);
+  const [usaVerniz, setUsaVerniz] = useState(false);
+  const [usaHotStamp, setUsaHotStamp] = useState(false);
+  const [hotLarg, setHotLarg] = useState("5");
+  const [hotAlt, setHotAlt] = useState("3");
+  const [markup, setMarkup] = useState(config.markupPadrao);
+  const [desconto, setDesconto] = useState(0);
+  const [adicionado, setAdicionado] = useState(false);
+
+  // Garante consistência: se categoria mudou, o item vai pro primeiro da categoria
+  const categoriaAtual = categorias.find(c => c.id === catId) || primeiraCat;
+  const itensDaCat = categoriaAtual?.itens || [];
+  const itemAtual = itensDaCat.find(i => i.id === itemId) || itensDaCat[0];
+
+  const handleCategoria = (novoCatId) => {
+    setCatId(novoCatId);
+    const nova = categorias.find(c => c.id === novoCatId);
+    if (nova && nova.itens[0]) setItemId(nova.itens[0].id);
+  };
+
+  const orcamento = useMemo(() => calcOrcamentoCaixa({
+    categoriaId: catId, itemId: itemAtual?.id, paperId,
+    qty: Number(qty) || 0,
+    coresLogomarca: Math.max(1, Number(coresLogomarca) || 1),
+    usaLaminacao, usaVerniz, usaHotStamp,
+    hotLarg: Number(hotLarg) || 0, hotAlt: Number(hotAlt) || 0,
+    markup, desconto,
+  }, config), [catId, itemAtual?.id, paperId, qty, coresLogomarca,
+              usaLaminacao, usaVerniz, usaHotStamp, hotLarg, hotAlt, markup, desconto, config]);
+
+  if (!categoriaAtual || !itemAtual) {
+    return (
+      <div style={styles.card}>
+        <p style={styles.subtle}>Nenhuma categoria de caixa cadastrada. Vá em Configurações → Caixas para adicionar modelos.</p>
+      </div>
+    );
+  }
+
+  const handleAdicionar = () => {
+    if (orcamento.erro) return;
+    const resumoAcabamentos = [];
+    if (orcamento.extras.numChapas > 1) resumoAcabamentos.push(`${orcamento.extras.numChapas} cores`);
+    if (usaLaminacao) resumoAcabamentos.push("laminação");
+    if (usaVerniz) resumoAcabamentos.push("verniz");
+    if (usaHotStamp) resumoAcabamentos.push(`hot stamping ${hotLarg}×${hotAlt}cm`);
+    const descCompleta = `${itemAtual.descricao} — ${orcamento.papel.nome}${resumoAcabamentos.length ? ` (${resumoAcabamentos.join(", ")})` : ""}`;
+    onAdicionarItem({
+      tipo: "caixa",
+      categoriaNome: categoriaAtual.nome,
+      descricao: descCompleta,
+      qty: orcamento.qty,
+      precoUnit: orcamento.precoVendaUnitComDesconto,
+      total: orcamento.totalVenda,
+      coresLogomarca: orcamento.extras.numChapas,
+    });
+    setAdicionado(true);
+    setTimeout(() => setAdicionado(false), 2000);
+  };
+
+  return (
+    <div className="app-calc-grid" style={styles.calcGrid}>
+      {/* COLUNA ESQUERDA: FORM */}
+      <section className="app-card" style={styles.card}>
+        <h2 style={styles.cardTitle}>Pedido de caixas</h2>
+
+        <Field label="Categoria">
+          <select style={styles.input} value={catId}
+                  onChange={(e) => handleCategoria(e.target.value)}>
+            {categorias.map((c) => (
+              <option key={c.id} value={c.id}>{c.nome}</option>
+            ))}
+          </select>
+        </Field>
+
+        <Field label="Modelo da caixa">
+          <select style={styles.input} value={itemAtual.id}
+                  onChange={(e) => setItemId(e.target.value)}>
+            {itensDaCat.map((it) => (
+              <option key={it.id} value={it.id}>{it.descricao}</option>
+            ))}
+          </select>
+          <small style={styles.hint}>
+            Folha {itemAtual.tipoFolha || "66x96"} · {itemAtual.unidadesPorFolha || 1} caixa{(itemAtual.unidadesPorFolha || 1) === 1 ? "" : "s"}/folha
+            {itemAtual.usaCola ? " · com cola" : " · encaixe (sem cola)"}
+          </small>
+        </Field>
+
+        <Field label="Tipo de papel">
+          <select style={styles.input} value={paperId}
+                  onChange={(e) => setPaperId(e.target.value)}>
+            {config.papeis.map((p) => (
+              <option key={p.id} value={p.id}>{p.nome}</option>
+            ))}
+          </select>
+          <small style={styles.hint}>Recomendado: 180g (padrão) ou 240g (mais firme)</small>
+        </Field>
+
+        <Field label="Quantidade">
+          <input type="number" min="1" step="10" style={styles.input}
+                 value={qty} onChange={(e) => setQty(e.target.value)} />
+        </Field>
+
+        <Field label="Cores da embalagem">
+          <input type="number" min="1" max="8" step="1" style={styles.input}
+                 value={coresLogomarca}
+                 onChange={(e) => setCoresLogomarca(e.target.value)} />
+          <small style={styles.hint}>
+            A 1ª cor já está inclusa no preço. Cada cor extra adiciona uma chapa offset (R$ {config.custoChapaUnitario} diluídos na tiragem).
+          </small>
+        </Field>
+
+        <h3 style={styles.sectionTitle}>Acabamentos opcionais</h3>
+
+        <CheckRow checked={usaLaminacao} onChange={setUsaLaminacao}
+                  label="Laminação (fosca ou brilhosa)" />
+        {usaLaminacao && orcamento.extras?.laminacaoIndisponivel && (
+          <p style={styles.warn}>⚠ Laminação sem preço cadastrado para esta caixa (defina em Configurações)</p>
+        )}
+
+        <CheckRow checked={usaVerniz} onChange={setUsaVerniz}
+                  label="Verniz" hint={config.vernizPorSacola === 0 ? "Sem custo cadastrado — defina em Configurações" : `${fmt(config.vernizPorSacola)}/un.`} />
+
+        <CheckRow checked={usaHotStamp} onChange={setUsaHotStamp}
+                  label="Hot stamping" />
+        {usaHotStamp && (
+          <div style={styles.subBox}>
+            <div style={styles.row2}>
+              <Field label="Largura da arte (cm)" small>
+                <input type="number" min="0" step="0.1" style={styles.input}
+                       value={hotLarg} onChange={(e) => setHotLarg(e.target.value)} />
+              </Field>
+              <Field label="Altura da arte (cm)" small>
+                <input type="number" min="0" step="0.1" style={styles.input}
+                       value={hotAlt} onChange={(e) => setHotAlt(e.target.value)} />
+              </Field>
+            </div>
+          </div>
+        )}
+
+        {admin && (
+          <>
+            <h3 style={styles.sectionTitle}>Margem e desconto</h3>
+            <Field label={`Markup (multiplicador): ${markup.toFixed(2)}×`}>
+              <input type="range" min="1" max="5" step="0.1"
+                     value={markup} onChange={(e) => setMarkup(Number(e.target.value))}
+                     style={styles.slider} />
+            </Field>
+            <Field label={`Desconto: ${(desconto * 100).toFixed(0)}%`}>
+              <input type="range" min="0" max="0.5" step="0.01"
+                     value={desconto} onChange={(e) => setDesconto(Number(e.target.value))}
+                     style={styles.slider} />
+            </Field>
+          </>
+        )}
+      </section>
+
+      {/* COLUNA DIREITA: RESULTADO */}
+      <section className="app-card" style={{ ...styles.card, ...styles.resultCard }}>
+        {orcamento.erro ? (
+          <>
+            <h2 style={styles.cardTitle}>Resultado</h2>
+            <p style={styles.error}>{orcamento.erro}</p>
+          </>
+        ) : (
+          <CaixaResultado
+            o={orcamento}
+            itemModelo={itemAtual}
+            config={config}
+            admin={admin}
+            adicionado={adicionado}
+            onAdicionar={handleAdicionar}
+          />
+        )}
+      </section>
+    </div>
+  );
+}
+
+function CaixaResultado({ o, itemModelo, config, admin, adicionado, onAdicionar }) {
+  const c = o.componentes;
+
+  // Insumos de produção (× markup) — só admin vê a decomposição
+  const insumosProducao = [
+    ["Papel + impressão", c.papelImpressao,
+     `(folha ${fmt(o.extras.precoFolhaUsada)} + imp ${fmt(config.impressaoPorFolha)}) ÷ ${o.unidPorFolha} caixa${o.unidPorFolha === 1 ? "" : "s"}/folha ${o.folhaLabel}`],
+  ];
+  if (c.cola > 0) insumosProducao.push(["Cola hotmelt", c.cola, "montagem por cola"]);
+  insumosProducao.push([
+    "Chapa offset (1ª cor — inclusa)", c.chapaAmortizada,
+    `${fmtSimple(config.custoChapaUnitario)} ÷ ${(o.calculo.qtyParaChapa || o.qty).toLocaleString("pt-BR")} un.${itemModelo.tiragemMinChapa && o.qty > itemModelo.tiragemMinChapa ? ` (travada em ${itemModelo.tiragemMinChapa.toLocaleString("pt-BR")}un)` : ""}`,
+  ]);
+
+  // Extras (sem markup — somam direto)
+  const extras = [];
+  if (c.chapasExtras > 0) extras.push([
+    `Chapa${o.extras.chapasExtras > 1 ? "s" : ""} extra${o.extras.chapasExtras > 1 ? "s" : ""} offset (${o.extras.chapasExtras} ${o.extras.chapasExtras > 1 ? "cores" : "cor"} adicional${o.extras.chapasExtras > 1 ? "is" : ""})`,
+    c.chapasExtras,
+    `${o.extras.chapasExtras} × ${fmtSimple(config.custoChapaUnitario)} ÷ ${(o.calculo.qtyParaChapa || o.qty).toLocaleString("pt-BR")} un.`
+  ]);
+  if (c.laminacao > 0) extras.push(["Laminação", c.laminacao, admin ? "fosca/brilhosa" : ""]);
+  if (c.verniz > 0) extras.push(["Verniz", c.verniz, ""]);
+  if (c.hotChapa > 0) extras.push([
+    "Hot stamping — chapa", c.hotChapa,
+    admin ? `chapa ${o.extras.chapaInfo.area} cm² ÷ ${o.qty} un. × markup ${o.extras.hotMarkup}x` : "diluído na tiragem",
+  ]);
+  if (c.hotFilme > 0) extras.push([
+    "Hot stamping — filme", c.hotFilme,
+    admin ? `filme/caixa × markup ${o.extras.hotMarkup}x` : "por caixa",
+  ]);
+
+  // Alerta se tipoFolha escolhido tiver preço zerado no papel
+  const papelSemPrecoFolha = o.extras.precoFolhaUsada === 0;
+
+  return (
+    <>
+      <h2 style={styles.cardTitle}>Resultado</h2>
+
+      {/* Visualização da caixa no topo */}
+      {itemModelo.icone && (
+        <div style={{
+          display: "flex", justifyContent: "center", alignItems: "center",
+          background: palette.paper, border: `1px solid ${palette.rule}`,
+          borderRadius: 10, padding: 16, marginBottom: 14,
+        }}>
+          <CaixaSVG tipo={itemModelo.icone} size={120} />
+        </div>
+      )}
+
+      <p style={styles.subtle}>
+        {o.categoria.nome} · {itemModelo.descricao} · {o.papel.nome} · {o.qty.toLocaleString("pt-BR")} un.
+      </p>
+
+      {papelSemPrecoFolha && (
+        <p style={styles.warn}>
+          ⚠ Papel {o.papel.nome} não tem preço cadastrado para folha {o.folhaLabel}. Defina em Configurações → Papéis.
+        </p>
+      )}
+
+      {admin && (
+        <>
+          <h3 style={styles.sectionTitle}>Insumos de produção (× {(o.calculo.markupEfetivo || o.markup).toFixed(2)})</h3>
+          <table className="app-table" style={styles.table}>
+            <tbody>
+              {insumosProducao.map(([lbl, val, det], i) => (
+                <tr key={i}>
+                  <td style={styles.tdLabel}>
+                    {lbl}
+                    {det && <div style={styles.tdHint}>{det}</div>}
+                  </td>
+                  <td style={styles.tdVal}>{fmt(val)}</td>
+                </tr>
+              ))}
+              <tr>
+                <td style={styles.tdLabel}>
+                  <strong>Subtotal insumos</strong>
+                </td>
+                <td style={styles.tdVal}><strong>{fmt(o.calculo.custoInsumosProducao)}</strong></td>
+              </tr>
+              <tr style={styles.trTotal}>
+                <td style={styles.tdLabel}>
+                  <strong>× markup ({(o.calculo.markupEfetivo || o.markup).toFixed(2)}×)</strong>
+                  <div style={styles.tdHint}>
+                    {itemModelo.markupProprio != null
+                      ? `markup próprio da ${itemModelo.descricao.split("—")[0].trim()}`
+                      : "markup padrão"}
+                  </div>
+                </td>
+                <td style={styles.tdVal}><strong>{fmt(o.calculo.precoInsumosProducao)}</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </>
+      )}
+
+      {extras.length > 0 && (
+        <>
+          <h3 style={styles.sectionTitle}>
+            {admin ? "Extras (já com margem — somam direto)" : "Acabamentos inclusos"}
+          </h3>
+          <table className="app-table" style={styles.table}>
+            <tbody>
+              {extras.map(([lbl, val, det], i) => (
+                <tr key={i}>
+                  <td style={styles.tdLabel}>
+                    {lbl}
+                    {det && <div style={styles.tdHint}>{det}</div>}
+                  </td>
+                  <td style={styles.tdVal}>{fmt(val)}</td>
+                </tr>
+              ))}
+              {admin && (
+                <tr style={styles.trTotal}>
+                  <td style={styles.tdLabel}><strong>Subtotal extras</strong></td>
+                  <td style={styles.tdVal}><strong>{fmt(o.calculo.somaExtras)}</strong></td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </>
+      )}
+
+      {admin && o.desconto > 0 && (
+        <>
+          <h3 style={styles.sectionTitle}>Desconto</h3>
+          <table className="app-table" style={styles.table}>
+            <tbody>
+              <tr>
+                <td style={styles.tdLabel}>Preço antes do desconto</td>
+                <td style={styles.tdVal}>{fmt(o.precoVendaUnit)}</td>
+              </tr>
+              <tr>
+                <td style={styles.tdLabel}>Desconto de {(o.desconto * 100).toFixed(0)}%</td>
+                <td style={styles.tdVal}>-{fmt(o.precoVendaUnit * o.desconto)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </>
+      )}
+
+      <div style={styles.priceBox}>
+        <div style={styles.priceLabel}>Preço final por caixa</div>
+        <div style={styles.priceValue}>{fmtSimple(o.precoVendaUnitComDesconto)}</div>
+        <div style={styles.priceTotal}>
+          Total do pedido: <strong>{fmtSimple(o.totalVenda)}</strong>
+        </div>
+        {admin && (
+          <div style={styles.priceProfit}>
+            Lucro estimado: {fmtSimple(o.totalLucro)} ({((o.totalLucro / o.totalVenda) * 100).toFixed(1)}% do faturamento)
+          </div>
+        )}
+      </div>
+
+      <button
+        style={{
+          marginTop: 14,
+          width: "100%",
+          padding: "14px 20px",
+          background: adicionado ? palette.good : palette.accent,
+          color: "#fff",
+          border: "none",
+          borderRadius: 10,
+          fontSize: 15,
+          fontWeight: 700,
+          cursor: "pointer",
+          letterSpacing: 0.3,
+          transition: "background 0.2s",
+        }}
+        onClick={onAdicionar}
+        disabled={adicionado}
+      >
+        {adicionado ? "✓ Item adicionado ao orçamento" : "➕ Adicionar ao orçamento"}
+      </button>
+
+      {admin && (
+        <p style={styles.disclaimer}>
+          ⓘ Cálculo igual ao das sacolas: papel + impressão + cola + chapa × markup, extras somam direto.
+          {itemModelo.usaCola ? "" : " Esta caixa é de encaixe (sem cola)."}
+        </p>
+      )}
+    </>
+  );
+}
+
 function AcessoriosView({ categorias, titulo, subtitulo, tipoCarrinho, onAdicionarItem }) {
   const lista = categorias || [];
 
@@ -2583,7 +3178,21 @@ function AcessorioItem({ cat, item, tipoCarrinho = "acessorio", onAdicionar }) {
       padding: 16,
       background: palette.paper,
     }}>
-      <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 10 }}>{item.descricao}</div>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 10 }}>
+        {item.icone && (
+          <div style={{
+            flexShrink: 0,
+            width: 60, height: 60,
+            background: palette.card,
+            border: `1px solid ${palette.rule}`,
+            borderRadius: 8,
+            display: "flex", alignItems: "center", justifyContent: "center",
+          }}>
+            <CaixaSVG tipo={item.icone} size={56} />
+          </div>
+        )}
+        <div style={{ fontWeight: 600, fontSize: 15, flex: 1 }}>{item.descricao}</div>
+      </div>
 
       {item.modo === "pacote" ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -3530,6 +4139,158 @@ function PaperQuotation({ config, onUpdate }) {
 
 // Editor genérico para listas de categorias/itens/faixas
 // (compartilhado entre Acessórios e Caixas, que têm a mesma estrutura)
+// Editor específico de Caixas: cada item tem tipoFolha + unidadesPorFolha + usaCola
+// + markupProprio + tiragemMinChapa (não usa faixas — o preço vem do cálculo).
+function ConfigCaixasEditor({ draft, setDraft }) {
+  const lista = draft.caixas || [];
+  const atualizarLista = (novas) => setDraft({ ...draft, caixas: novas });
+
+  return (
+    <>
+      <p style={styles.helpText}>
+        Caixas usam a mesma lógica das sacolas (papel + impressão + cola + chapa × markup).
+        Para cada modelo, defina qual folha ele usa e quantas caixas saem por folha —
+        é o único dado específico por modelo.
+      </p>
+
+      {lista.map((cat, catIdx) => (
+        <details key={cat.id} style={styles.detInner}>
+          <summary style={styles.detSummaryInner}>
+            {cat.nome} ({cat.itens.length} {cat.itens.length === 1 ? "modelo" : "modelos"})
+          </summary>
+          <div style={styles.detInnerBody}>
+            <Field label="Nome da categoria" small>
+              <input style={styles.input} value={cat.nome}
+                     onChange={(e) => {
+                       const novas = [...lista];
+                       novas[catIdx] = { ...novas[catIdx], nome: e.target.value };
+                       atualizarLista(novas);
+                     }} />
+            </Field>
+            <Field label="Observações (uma por linha)" small>
+              <textarea style={{ ...styles.input, minHeight: 60, fontFamily: "inherit" }}
+                        value={(cat.observacoes || []).join("\n")}
+                        onChange={(e) => {
+                          const novas = [...lista];
+                          novas[catIdx] = { ...novas[catIdx], observacoes: e.target.value.split("\n").filter(l => l.trim()) };
+                          atualizarLista(novas);
+                        }} />
+            </Field>
+
+            {cat.itens.map((item, itemIdx) => {
+              const updateItem = (campo, valor) => {
+                const novas = [...lista];
+                novas[catIdx].itens[itemIdx] = { ...item, [campo]: valor };
+                atualizarLista(novas);
+              };
+              return (
+                <div key={item.id} style={{
+                  marginTop: 14, padding: 14, border: `1px solid ${palette.rule}`,
+                  borderRadius: 6, background: palette.paper,
+                }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                    <strong style={{ fontSize: 13 }}>Modelo #{itemIdx + 1}</strong>
+                    <button style={styles.btnDel}
+                            onClick={() => {
+                              const novas = [...lista];
+                              novas[catIdx] = {
+                                ...novas[catIdx],
+                                itens: novas[catIdx].itens.filter((_, i) => i !== itemIdx),
+                              };
+                              atualizarLista(novas);
+                            }}>× Remover modelo</button>
+                  </div>
+
+                  <Field label="Descrição" small>
+                    <input style={styles.input} value={item.descricao}
+                           onChange={(e) => updateItem("descricao", e.target.value)} />
+                  </Field>
+
+                  <div style={styles.row2}>
+                    <Field label="Tipo de folha" small>
+                      <select style={styles.input} value={item.tipoFolha || "66x96"}
+                              onChange={(e) => updateItem("tipoFolha", e.target.value)}>
+                        <option value="66x96">66 × 96 cm</option>
+                        <option value="64x88">64 × 88 cm</option>
+                        <option value="76x112">76 × 112 cm</option>
+                      </select>
+                    </Field>
+                    <Field label="Caixas por folha" small>
+                      <input type="number" min="1" step="1" style={styles.input}
+                             value={item.unidadesPorFolha ?? 1}
+                             onChange={(e) => updateItem("unidadesPorFolha", Number(e.target.value) || 1)} />
+                    </Field>
+                  </div>
+
+                  <div style={styles.row2}>
+                    <Field label="Ícone (visualização)" small>
+                      <select style={styles.input} value={item.icone || ""}
+                              onChange={(e) => updateItem("icone", e.target.value)}>
+                        <option value="">Nenhum</option>
+                        <option value="caixa_tampa">Caixa com tampa</option>
+                        <option value="sacola_caixa">Sacola-caixa</option>
+                        <option value="gaveta">Caixa gaveta</option>
+                        <option value="joias">Caixa de joias</option>
+                      </select>
+                    </Field>
+                    <Field label="Usa cola hotmelt?" small>
+                      <select style={styles.input} value={item.usaCola ? "sim" : "nao"}
+                              onChange={(e) => updateItem("usaCola", e.target.value === "sim")}>
+                        <option value="nao">Não (encaixe)</option>
+                        <option value="sim">Sim (com cola)</option>
+                      </select>
+                    </Field>
+                  </div>
+
+                  <div style={styles.row2}>
+                    <Field label="Markup próprio (opcional)" small>
+                      <input type="number" step="0.1" style={styles.input}
+                             placeholder="vazio = usa padrão"
+                             value={item.markupProprio ?? ""}
+                             onChange={(e) => updateItem("markupProprio", e.target.value === "" ? null : Number(e.target.value))} />
+                    </Field>
+                    <Field label="Tiragem máx. p/ chapa (opcional)" small>
+                      <input type="number" step="100" style={styles.input}
+                             placeholder="vazio = sem limite"
+                             value={item.tiragemMinChapa ?? ""}
+                             onChange={(e) => updateItem("tiragemMinChapa", e.target.value === "" ? null : Number(e.target.value))} />
+                    </Field>
+                  </div>
+                </div>
+              );
+            })}
+
+            <button style={styles.btnGhost}
+                    onClick={() => {
+                      const novas = [...lista];
+                      novas[catIdx].itens = [...novas[catIdx].itens, {
+                        id: `caixa_${Date.now()}`,
+                        descricao: "Nova caixa — dimensões (lar × comp × alt)",
+                        icone: "caixa_tampa",
+                        tipoFolha: "66x96",
+                        unidadesPorFolha: 1,
+                        usaCola: false,
+                        markupProprio: null,
+                        tiragemMinChapa: null,
+                      }];
+                      atualizarLista(novas);
+                    }}>+ Adicionar modelo</button>
+          </div>
+        </details>
+      ))}
+      <button style={styles.btnGhost}
+              onClick={() => {
+                atualizarLista([...lista, {
+                  id: `cat_${Date.now()}`,
+                  nome: "Nova categoria",
+                  observacoes: [],
+                  itens: [],
+                }]);
+              }}>+ Adicionar categoria</button>
+    </>
+  );
+}
+
 function ConfigItensEditor({ configKey, draft, setDraft }) {
   const lista = draft[configKey] || [];
   const atualizarLista = (novas) => setDraft({ ...draft, [configKey]: novas });
@@ -3697,7 +4458,7 @@ function Settings({ config, onUpdate, onReset }) {
     setDraft({ ...draft, papeis: novosPapeis });
   };
   const addPapel = () => {
-    const novo = { id: `papel_${Date.now()}`, nome: "Novo papel", folha66: 0, folha64: 0, preco: 0 };
+    const novo = { id: `papel_${Date.now()}`, nome: "Novo papel", folha66: 0, folha64: 0, folha76: 0, preco: 0 };
     setDraft({ ...draft, papeis: [...draft.papeis, novo] });
   };
   const removePapel = (idx) => {
@@ -3774,7 +4535,7 @@ function Settings({ config, onUpdate, onReset }) {
         <summary style={styles.detSummary}>Papéis ({draft.papeis.length})</summary>
         <div style={styles.detBody}>
           <p style={styles.helpText}>
-            Cada papel tem 2 preços: <strong>folha 66×96cm</strong> (padrão) e <strong>folha 64×88cm</strong> (aproveitamento). O sistema usa automaticamente uma ou outra conforme o modelo (definido em "Modelos de sacola").
+            Cada papel tem 3 preços: <strong>folha 66×96cm</strong> (padrão das sacolas), <strong>folha 64×88cm</strong> (aproveitamento) e <strong>folha 76×112cm</strong> (usada principalmente nas caixas grandes). O sistema escolhe automaticamente conforme o modelo. Deixe em 0 se o papel não é comprado naquele formato.
           </p>
           <table style={styles.editTable}>
             <thead>
@@ -3782,6 +4543,7 @@ function Settings({ config, onUpdate, onReset }) {
                 <th>Nome</th>
                 <th>Folha 66 (R$)</th>
                 <th>Folha 64 (R$)</th>
+                <th>Folha 76 (R$)</th>
                 <th></th>
               </tr>
             </thead>
@@ -3801,6 +4563,9 @@ function Settings({ config, onUpdate, onReset }) {
                   <td><input type="number" step="0.01" style={styles.input}
                              value={p.folha64 ?? 0}
                              onChange={(e) => updatePapel(i, "folha64", Number(e.target.value))} /></td>
+                  <td><input type="number" step="0.01" style={styles.input}
+                             value={p.folha76 ?? 0}
+                             onChange={(e) => updatePapel(i, "folha76", Number(e.target.value))} /></td>
                   <td><button style={styles.btnDel} onClick={() => removePapel(i)}>×</button></td>
                 </tr>
               ))}
@@ -4071,7 +4836,7 @@ function Settings({ config, onUpdate, onReset }) {
           <p style={styles.helpText}>
             Caixas personalizadas em papel 180g ou 240g. Mesma estrutura dos acessórios — categoria → item → faixas de preço. Cadastre aqui os preços por unidade de cada modelo.
           </p>
-          <ConfigItensEditor configKey="caixas" draft={draft} setDraft={setDraft} />
+          <ConfigCaixasEditor draft={draft} setDraft={setDraft} />
         </div>
       </details>
 
