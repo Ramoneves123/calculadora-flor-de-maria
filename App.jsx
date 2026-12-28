@@ -4688,6 +4688,8 @@ function Settings({ config, onUpdate, onReset }) {
         <summary style={styles.detSummary}>Laminação por modelo</summary>
         <div style={styles.detBody}>
           <p style={styles.helpText}>Custo unitário de laminação fosca ou brilhosa, conforme tabela atual. Deixe vazio nos modelos que não produzem laminação.</p>
+
+          <strong style={{ fontSize: 13, color: palette.inkSoft, display: "block", marginTop: 8 }}>SACOLAS DE PAPEL</strong>
           <table style={styles.editTable}>
             <thead><tr><th>Modelo</th><th>Custo (R$)</th></tr></thead>
             <tbody>
@@ -4702,6 +4704,29 @@ function Settings({ config, onUpdate, onReset }) {
                   </td>
                 </tr>
               ))}
+            </tbody>
+          </table>
+
+          <strong style={{ fontSize: 13, color: palette.inkSoft, display: "block", marginTop: 20 }}>CAIXAS</strong>
+          <table style={styles.editTable}>
+            <thead><tr><th>Modelo</th><th>Custo (R$)</th></tr></thead>
+            <tbody>
+              {(draft.caixas || []).flatMap((cat) =>
+                cat.itens.map((item) => (
+                  <tr key={item.id}>
+                    <td>
+                      <div style={{ fontSize: 13 }}>{item.descricao.split("—")[0].trim()}</div>
+                      <div style={{ fontSize: 11, color: palette.inkSoft }}>{cat.nome}</div>
+                    </td>
+                    <td>
+                      <input type="number" step="0.01" style={styles.input}
+                             value={draft.laminacao[item.id] ?? ""}
+                             placeholder="—"
+                             onChange={(e) => updateLaminacao(item.id, e.target.value)} />
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
